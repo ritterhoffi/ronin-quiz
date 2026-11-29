@@ -220,11 +220,13 @@ createApp({
       },
       pvp: {
         mode: "random",
+        liteMode: false,
         selectedCategories: [...ALL_CATEGORY_IDS],
         joinCodeInput: "",
         waitingRoom: false,
         match: null,
         channel: null,
+        sessionUsedQuestionIds: [],
         p1Name: "Лазурный клан",
         p1Level: 1,
         p1Rating: 1000,
@@ -237,6 +239,7 @@ createApp({
         safetyTimeout: null,
         myChoice: null,
         highlightedTarget: null,
+        enemyCapturingCell: null,
         announceTitle: "",
         announceSubtitle: "",
         bannerAlertClass: "",
@@ -249,7 +252,7 @@ createApp({
         myAnswerTime: 0,
         myNumberInput: "",
         revealStatusText: "",
-        castleRevealData: null,
+        duelRevealData: null,
         roundSummaryText: "",
         castleHitAnim: false,
         drawOfferedByMe: false,
@@ -888,6 +891,7 @@ createApp({
         return;
       }
 
+      this.pvp.sessionUsedQuestionIds = [];
       const code = String(Math.floor(1000 + Math.random() * 9000));
       const initialBoard = [1, 2, 3, 4, 5, 6, 7].map((id) => ({
         id,
@@ -901,6 +905,7 @@ createApp({
             room_code: code,
             status: "waiting",
             allowed_categories: categories,
+            lite_mode: Boolean(this.pvp.liteMode),
             player1_id: this.user.telegram_id,
             attacker_id: this.user.telegram_id,
             is_total_war: false,
@@ -961,6 +966,9 @@ createApp({
         );
         return;
       }
+
+      this.pvp.sessionUsedQuestionIds = [];
+      this.pvp.liteMode = Boolean(match.lite_mode);
 
       const { data: p1Data } = await supabaseClient
         .from("users")
@@ -1061,12 +1069,13 @@ createApp({
       this.pvp.isProcessingRound = false;
       this.pvp.myChoice = null;
       this.pvp.highlightedTarget = null;
+      this.pvp.enemyCapturingCell = null;
       this.pvp.bannerAlertClass = "";
       this.pvp.myAnswer = null;
       this.pvp.isSpectator = false;
       this.pvp.spectatorSeenAnswer = null;
       this.pvp.myNumberInput = "";
-      this.pvp.castleRevealData = null;
+      this.pvp.duelRevealData = null;
       this.pvp.castleHitAnim = false;
       this.pvp.timer = 20;
 
@@ -1110,6 +1119,7 @@ createApp({
           this.availableTargets.includes(cellId),
         selected: this.pvp.myChoice === cellId,
         "under-attack": this.pvp.highlightedTarget === cellId,
+        "enemy-capturing": this.pvp.enemyCapturingCell === cellId,
       };
     },
 
@@ -1229,6 +1239,13 @@ createApp({
         .eq("id", finishedMatch.id);
     },
 
+    recordUsedQuestionId(qId) {
+      if (!qId) return;
+      if (!this.pvp.sessionUsedQuestionIds.includes(qId)) {
+        this.pvp.sessionUsedQuestionIds.push(qId);
+      }
+    },
+
     async handleMatchStateUpdate(match) {
       if (match.status === "finished") {
         this.clearAllTimers();
@@ -1278,6 +1295,9 @@ createApp({
       }
 
       const round = match.current_round || {};
+      if (round.q_shared?.id) {
+        this.recordUsedQuestionId(round.q_shared.id);
+      }
 
       if (round.phase === "select" && this.pvp.phase === "select") {
         if (this.isMyTurnToPick && this.pvp.myChoice === "waiting_attacker") {
@@ -1309,9 +1329,9 @@ createApp({
         this.clearAllTimers();
         this.pvp.isProcessingRound = false;
         this.pvp.phase = "announce";
-        this.pvp.timer = 3;
+        this.pvp.timer = 2;
 
-        this.setupAnnounceVisuals(round);
+        this.setupAnnounceVisuals(match, round);
 
         this.pvp.timerInterval = setInterval(() => {
           if (this.pvp.timer > 1) {
@@ -1329,7 +1349,7 @@ createApp({
                 current_round: { ...round, phase: "question" },
               })
               .eq("id", match.id);
-          }, 3000);
+          }, 1800);
         }
       }
 
@@ -1340,7 +1360,7 @@ createApp({
         this.pvp.myAnswer = null;
         this.pvp.spectatorSeenAnswer = null;
         this.pvp.myNumberInput = "";
-        this.pvp.castleRevealData = null;
+        this.pvp.duelRevealData = null;
         this.pvp.questionStartTime = Date.now();
         this.pvp.timer = 20;
 
@@ -1351,13 +1371,18 @@ createApp({
 
         if (round.conflict_type === "solo_neutral") {
           this.pvp.isSpectator = !attackerIsMe;
+          this.pvp.enemyCapturingCell = !attackerIsMe
+            ? round.target_cell
+            : null;
+          this.pvp.highlightedTarget = attackerIsMe ? round.target_cell : null;
           this.pvp.bannerAlertClass = attackerIsMe ? "alert-attack" : "";
           this.pvp.currentDuelTitle = attackerIsMe
-            ? `🧭 Поход на провинцию ${provName}`
-            : "👁️ Соперник захватывает провинцию";
+            ? `🧭 Захват провинции ${provName}`
+            : `🟣 Враг захватывает ${provName}`;
           this.pvp.activeQuestion = round.q_shared;
         } else if (round.conflict_type === "castle") {
           this.pvp.isSpectator = false;
+          this.pvp.enemyCapturingCell = null;
           this.pvp.bannerAlertClass = attackerIsMe
             ? "alert-attack"
             : "alert-defense";
@@ -1367,6 +1392,7 @@ createApp({
           this.pvp.activeQuestion = round.q_shared;
         } else {
           this.pvp.isSpectator = false;
+          this.pvp.enemyCapturingCell = null;
           this.pvp.bannerAlertClass = attackerIsMe
             ? "alert-attack"
             : "alert-defense";
@@ -1413,7 +1439,7 @@ createApp({
                 await this.prepareRevealPhase(fresh, r);
               }
             }
-          }, 21800);
+          }, 20500);
         }
       }
 
@@ -1425,6 +1451,7 @@ createApp({
         }
       }
 
+      // Ускоренный переход к раскрытию, как только ответили все нужные стороны
       if (
         round.phase === "question" &&
         this.myPlayerNum === 1 &&
@@ -1439,6 +1466,7 @@ createApp({
 
         if (readyToReveal) {
           this.pvp.isProcessingRound = true;
+          clearInterval(this.pvp.timerInterval);
           clearTimeout(this.pvp.safetyTimeout);
           await this.prepareRevealPhase(match, round);
         }
@@ -1448,24 +1476,28 @@ createApp({
         this.clearAllTimers();
         this.pvp.isProcessingRound = false;
         this.pvp.phase = "reveal";
-        this.pvp.revealStatusText = round.reveal_text || "Подводим итоги...";
+        this.pvp.revealStatusText = round.reveal_text || "Итоги ответа";
 
-        if (round.castle_reveal) {
-          const cr = round.castle_reveal;
+        if (round.duel_reveal) {
+          const dr = round.duel_reveal;
           const amP1 = this.myPlayerNum === 1;
-          this.pvp.castleRevealData = {
-            ...cr,
-            myVal: amP1 ? cr.p1Val : cr.p2Val,
-            myTime: amP1 ? cr.p1Time : cr.p2Time,
-            enemyVal: amP1 ? cr.p2Val : cr.p1Val,
-            enemyTime: amP1 ? cr.p2Time : cr.p1Time,
+          this.pvp.duelRevealData = {
+            trueAnswer: dr.trueAnswer,
+            myVal: amP1 ? dr.p1Val : dr.p2Val,
+            myTime: amP1 ? dr.p1Time : dr.p2Time,
+            myOk: amP1 ? dr.p1Ok : dr.p2Ok,
+            enemyVal: amP1 ? dr.p2Val : dr.p1Val,
+            enemyTime: amP1 ? dr.p2Time : dr.p1Time,
+            enemyOk: amP1 ? dr.p2Ok : dr.p1Ok,
+            winnerNum: dr.winnerNum,
+            outcomeLabel: dr.outcomeLabel,
           };
         } else {
-          this.pvp.castleRevealData = null;
+          this.pvp.duelRevealData = null;
         }
 
         if (this.myPlayerNum === 1) {
-          const delay = round.conflict_type === "castle" ? 4500 : 3500;
+          const delay = round.conflict_type === "solo_neutral" ? 1800 : 2800;
           setTimeout(async () => {
             await this.resolveRoundOutcome(match, round);
           }, delay);
@@ -1477,6 +1509,7 @@ createApp({
         this.pvp.isProcessingRound = false;
         this.pvp.phase = "round_result";
         this.pvp.highlightedTarget = null;
+        this.pvp.enemyCapturingCell = null;
         this.pvp.bannerAlertClass = "";
         this.pvp.roundSummaryText = round.summary;
         this.pvp.castleHitAnim = Boolean(round.castle_hit);
@@ -1510,7 +1543,7 @@ createApp({
                 current_round: cleanRound,
               })
               .eq("id", match.id);
-          }, 3200);
+          }, 2200);
         }
       }
 
@@ -1519,22 +1552,24 @@ createApp({
       }
     },
 
-    setupAnnounceVisuals(round) {
+    setupAnnounceVisuals(match, round) {
       const attackerIsMe = this.isMyTurnToAttack;
       const provName = round.target_cell
         ? this.getProvinceName(round.target_cell)
         : "";
 
       if (round.conflict_type === "solo_neutral") {
+        this.pvp.enemyCapturingCell = !attackerIsMe ? round.target_cell : null;
         this.pvp.highlightedTarget = attackerIsMe ? round.target_cell : null;
         this.pvp.bannerAlertClass = attackerIsMe ? "alert-attack" : "";
         this.pvp.announceTitle = attackerIsMe
           ? `🧭 Захват провинции ${provName}`
-          : "👁️ Соперник захватывает свободную землю";
+          : `🟣 Враг захватывает ${provName}`;
         this.pvp.announceSubtitle = attackerIsMe
           ? "Ответьте верно, чтобы присоединить её"
-          : "Наблюдайте за ходом соперника";
+          : "Клетка мигает фиолетовым — ждём ход соперника";
       } else if (round.conflict_type === "castle") {
+        this.pvp.enemyCapturingCell = null;
         this.pvp.highlightedTarget = round.target_castle;
         this.pvp.bannerAlertClass = attackerIsMe
           ? "alert-attack"
@@ -1545,6 +1580,7 @@ createApp({
         this.pvp.announceSubtitle =
           "Победит тот, кто ответит точнее (а при равенстве — быстрее)!";
       } else {
+        this.pvp.enemyCapturingCell = null;
         this.pvp.highlightedTarget = round.target_cell;
         this.pvp.bannerAlertClass = attackerIsMe
           ? "alert-attack"
@@ -1553,38 +1589,79 @@ createApp({
           ? `⚔️ ВЫ НАПАЛИ НА ПРОВИНЦИЮ ${provName}!`
           : `🛡️ ЗАЩИТА! СОПЕРНИК АТАКУЕТ ${provName}!`;
         this.pvp.announceSubtitle =
-          "Дуэль на скорость! Кто ответит быстрее и вернее — заберёт землю!";
+          "Если защитник ответит верно — территория остаётся за ним!";
       }
     },
 
     async getUniqueQuestion(categories, type = "choice", usedIds = []) {
-      const { data } = await supabaseClient
+      const liteMode = Boolean(this.pvp.liteMode || this.pvp.match?.lite_mode);
+      const combinedUsed = new Set([
+        ...(usedIds || []),
+        ...this.pvp.sessionUsedQuestionIds,
+      ]);
+
+      let query = supabaseClient
         .from("questions")
         .select("*")
         .in("category", categories)
         .eq("type", type);
 
-      if (!data || data.length === 0)
-        return { question: null, resetUsed: false };
+      if (liteMode && type === "choice") {
+        query = query.eq("difficulty", 1);
+      }
 
-      const unused = data.filter((q) => !usedIds.includes(q.id));
+      let { data } = await query;
+
+      // Если в выбранных темах мало простых вопросов, мягко добираем лёгкие из всех тем
+      if (liteMode && type === "choice" && (!data || data.length === 0)) {
+        const fallbackEasy = await supabaseClient
+          .from("questions")
+          .select("*")
+          .eq("type", type)
+          .eq("difficulty", 1);
+        data = fallbackEasy.data || [];
+      }
+
+      if (!data || data.length === 0) {
+        const anyFallback = await supabaseClient
+          .from("questions")
+          .select("*")
+          .in("category", categories)
+          .eq("type", type);
+        data = anyFallback.data || [];
+      }
+
+      if (!data || data.length === 0) {
+        return { question: null, resetUsed: false };
+      }
+
+      const unused = data.filter((q) => !combinedUsed.has(q.id));
       if (unused.length > 0) {
         const picked = unused[Math.floor(Math.random() * unused.length)];
+        this.recordUsedQuestionId(picked.id);
         return { question: picked, resetUsed: false };
       }
 
+      // Если все вопросы уже встречались в сессии, сбрасываем историю только по текущему набору
       const picked = data[Math.floor(Math.random() * data.length)];
+      this.pvp.sessionUsedQuestionIds = [picked.id];
       return { question: picked, resetUsed: true };
     },
 
     async prepareQuestionRound(match, round, attackerIsP1, attackerChoice) {
       const cats = match.allowed_categories;
-      let usedIds = [...(round.used_question_ids || [])];
+      let usedIds = [
+        ...new Set([
+          ...(round.used_question_ids || []),
+          ...this.pvp.sessionUsedQuestionIds,
+        ]),
+      ];
 
       const baseRound = {
         ...(round.draw_offer_by ? { draw_offer_by: round.draw_offer_by } : {}),
       };
 
+      // 1. Штурм замка соперника
       if (attackerChoice === "castle_1" || attackerChoice === "castle_2") {
         const { question: qShared, resetUsed } = await this.getUniqueQuestion(
           cats,
@@ -1592,7 +1669,9 @@ createApp({
           usedIds,
         );
         if (resetUsed) usedIds = [];
-        if (qShared?.id) usedIds.push(qShared.id);
+        if (qShared?.id && !usedIds.includes(qShared.id)) {
+          usedIds.push(qShared.id);
+        }
 
         await supabaseClient
           .from("matches")
@@ -1615,6 +1694,7 @@ createApp({
       );
       const defenderNum = attackerIsP1 ? 2 : 1;
 
+      // 2. Атака на провинцию соперника
       if (targetCellObj && targetCellObj.owner === defenderNum) {
         const { question: qShared, resetUsed } = await this.getUniqueQuestion(
           cats,
@@ -1622,7 +1702,9 @@ createApp({
           usedIds,
         );
         if (resetUsed) usedIds = [];
-        if (qShared?.id) usedIds.push(qShared.id);
+        if (qShared?.id && !usedIds.includes(qShared.id)) {
+          usedIds.push(qShared.id);
+        }
 
         await supabaseClient
           .from("matches")
@@ -1640,13 +1722,16 @@ createApp({
         return;
       }
 
+      // 3. Захват нейтральной провинции
       const { question: qShared, resetUsed } = await this.getUniqueQuestion(
         cats,
         "choice",
         usedIds,
       );
       if (resetUsed) usedIds = [];
-      if (qShared?.id) usedIds.push(qShared.id);
+      if (qShared?.id && !usedIds.includes(qShared.id)) {
+        usedIds.push(qShared.id);
+      }
 
       await supabaseClient
         .from("matches")
@@ -1748,9 +1833,20 @@ createApp({
       return "";
     },
 
+    formatPlayerAnswerText(ans) {
+      if (ans === undefined || ans === null) return "—";
+      if (ans === "__TIMEOUT__") return "Время вышло";
+      return String(ans);
+    },
+
+    formatPlayerTimeText(ans, timeMs) {
+      if (!ans || ans === "__TIMEOUT__") return "—";
+      return `${((timeMs || 0) / 1000).toFixed(2)}с`;
+    },
+
     async prepareRevealPhase(match, round) {
-      let revealText = "Правильный ответ подсвечен зелёным!";
-      let castleReveal = null;
+      let revealText = "Ответ зафиксирован";
+      let duelReveal = null;
 
       if (round.conflict_type === "castle") {
         const trueNum = Number(round.q_shared.correct_answer);
@@ -1774,24 +1870,62 @@ createApp({
               (round.p1_time || 20000) <= (round.p2_time || 20000) ? 1 : 2;
         }
 
-        castleReveal = {
-          trueNum,
-          p1Val: p1Has ? round.p1_answer : "Нет ответа",
-          p2Val: p2Has ? round.p2_answer : "Нет ответа",
-          p1Time: p1Has ? `${((round.p1_time || 0) / 1000).toFixed(2)}с` : "—",
-          p2Time: p2Has ? `${((round.p2_time || 0) / 1000).toFixed(2)}с` : "—",
+        const winnerName =
+          winnerNum === 1
+            ? this.pvp.p1Name
+            : winnerNum === 2
+              ? this.pvp.p2Name
+              : null;
+
+        duelReveal = {
+          trueAnswer: trueNum,
+          p1Val: this.formatPlayerAnswerText(round.p1_answer),
+          p2Val: this.formatPlayerAnswerText(round.p2_answer),
+          p1Time: this.formatPlayerTimeText(round.p1_answer, round.p1_time),
+          p2Time: this.formatPlayerTimeText(round.p2_answer, round.p2_time),
+          p1Ok: p1Has && p1Diff === 0,
+          p2Ok: p2Has && p2Diff === 0,
           winnerNum,
-          winnerName:
-            winnerNum === 1
-              ? this.pvp.p1Name
-              : winnerNum === 2
-                ? this.pvp.p2Name
-                : null,
+          outcomeLabel: winnerName
+            ? `Точнее в осаде: ${winnerName}`
+            : "Никто не дал ответа",
         };
-        revealText =
-          winnerNum > 0
-            ? "Осада завершена! Смотрим результат..."
-            : "Никто не дал ответа!";
+        revealText = "Осада завершена!";
+      } else if (round.conflict_type === "duel_attack") {
+        const correct = String(round.q_shared.correct_answer);
+        const attackerIsP1 =
+          Number(match.attacker_id) === Number(match.player1_id);
+        const defenderNum = attackerIsP1 ? 2 : 1;
+        const attackerNum = attackerIsP1 ? 1 : 2;
+
+        const p1Ok = String(round.p1_answer) === correct;
+        const p2Ok = String(round.p2_answer) === correct;
+        const defenderOk = defenderNum === 1 ? p1Ok : p2Ok;
+        const attackerOk = attackerNum === 1 ? p1Ok : p2Ok;
+
+        let winnerNum = defenderNum;
+        let outcomeLabel = `🛡️ Защита удержала провинцию (${defenderNum === 1 ? this.pvp.p1Name : this.pvp.p2Name})`;
+
+        if (!defenderOk && attackerOk) {
+          winnerNum = attackerNum;
+          outcomeLabel = `⚔️ Провинцию забрал атакующий (${attackerNum === 1 ? this.pvp.p1Name : this.pvp.p2Name})`;
+        } else if (!defenderOk && !attackerOk) {
+          winnerNum = 0;
+          outcomeLabel = "Оба ошиблись — провинция осталась у хозяина";
+        }
+
+        duelReveal = {
+          trueAnswer: correct,
+          p1Val: this.formatPlayerAnswerText(round.p1_answer),
+          p2Val: this.formatPlayerAnswerText(round.p2_answer),
+          p1Time: this.formatPlayerTimeText(round.p1_answer, round.p1_time),
+          p2Time: this.formatPlayerTimeText(round.p2_answer, round.p2_time),
+          p1Ok,
+          p2Ok,
+          winnerNum,
+          outcomeLabel,
+        };
+        revealText = "Сравнение ответов";
       }
 
       await supabaseClient
@@ -1801,7 +1935,7 @@ createApp({
             ...round,
             phase: "reveal",
             reveal_text: revealText,
-            castle_reveal: castleReveal,
+            duel_reveal: duelReveal,
           },
         })
         .eq("id", match.id);
@@ -1821,7 +1955,8 @@ createApp({
         const attackerIsP1 =
           Number(match.attacker_id) === Number(match.player1_id);
         const attackerAns = attackerIsP1 ? round.p1_answer : round.p2_answer;
-        const isOk = attackerAns === round.q_shared.correct_answer;
+        const isOk =
+          String(attackerAns) === String(round.q_shared.correct_answer);
         const attackerNum = attackerIsP1 ? 1 : 2;
         const attackerName = attackerIsP1 ? this.pvp.p1Name : this.pvp.p2Name;
 
@@ -1834,26 +1969,32 @@ createApp({
           summary = `${attackerName} ошибается — провинция ${provName} осталась свободной.`;
         }
       } else if (round.conflict_type === "duel_attack") {
-        const correct = round.q_shared.correct_answer;
-        const p1Ok = round.p1_answer === correct;
-        const p2Ok = round.p2_answer === correct;
-        let winnerNum = 0;
+        const correct = String(round.q_shared.correct_answer);
+        const attackerIsP1 =
+          Number(match.attacker_id) === Number(match.player1_id);
+        const defenderNum = attackerIsP1 ? 2 : 1;
+        const attackerNum = attackerIsP1 ? 1 : 2;
 
-        if (p1Ok && !p2Ok) winnerNum = 1;
-        else if (p2Ok && !p1Ok) winnerNum = 2;
-        else if (p1Ok && p2Ok)
-          winnerNum =
-            (round.p1_time || 20000) <= (round.p2_time || 20000) ? 1 : 2;
+        const p1Ok = String(round.p1_answer) === correct;
+        const p2Ok = String(round.p2_answer) === correct;
+        const defenderOk = defenderNum === 1 ? p1Ok : p2Ok;
+        const attackerOk = attackerNum === 1 ? p1Ok : p2Ok;
 
-        if (winnerNum > 0) {
-          const winnerName =
-            winnerNum === 1 ? this.pvp.p1Name : this.pvp.p2Name;
+        const defenderName =
+          defenderNum === 1 ? this.pvp.p1Name : this.pvp.p2Name;
+        const attackerName =
+          attackerNum === 1 ? this.pvp.p1Name : this.pvp.p2Name;
+
+        // Если защищающийся ответил правильно — территория всегда остаётся за ним
+        if (defenderOk) {
+          summary = `🛡️ ${defenderName} верно защитил провинцию ${provName}!`;
+        } else if (attackerOk) {
           board = board.map((c) =>
-            c.id === round.target_cell ? { ...c, owner: winnerNum } : c,
+            c.id === round.target_cell ? { ...c, owner: attackerNum } : c,
           );
-          summary = `Провинцию ${provName} забирает ${winnerName}!`;
+          summary = `⚔️ ${attackerName} захватывает провинцию ${provName}!`;
         } else {
-          summary = `Оба ошиблись! Провинция ${provName} осталась за прежним кланом.`;
+          summary = `Оба ошиблись! Провинция ${provName} осталась за ${defenderName}.`;
         }
       } else if (round.conflict_type === "castle") {
         const trueNum = Number(round.q_shared.correct_answer);

@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="style.css?v=8" />
+    <link rel="stylesheet" href="style.css?v=9" />
   </head>
   <body>
     <div
@@ -292,6 +292,15 @@
             </label>
           </div>
 
+          <!-- НАСТРОЙКА LITE MODE -->
+          <label class="lite-mode-box">
+            <input type="checkbox" v-model="pvp.liteMode" />
+            <div class="lite-mode-copy">
+              <strong>🌿 Lite mode (только простые вопросы)</strong>
+              <span>Без сложных вопросов наугад — комфортнее для дуэли</span>
+            </div>
+          </label>
+
           <button class="primary-btn" @click="createPvpRoom">
             🏯 Создать комнату и выбрать друга
           </button>
@@ -329,7 +338,10 @@
         <!-- КОМНАТА ОЖИДАНИЯ -->
         <div class="lobby-card waiting-box" v-else>
           <h3>Комната готова!</h3>
-          <p class="sub-text">Отправьте приглашение другу в Telegram:</p>
+          <p class="sub-text">
+            Отправьте приглашение другу в Telegram
+            <span v-if="pvp.liteMode">• 🌿 Lite mode</span>:
+          </p>
           <div class="room-code-display">{{ pvp.match.room_code }}</div>
 
           <button class="primary-btn" @click="inviteTelegramFriend">
@@ -494,13 +506,13 @@
       >
         <!-- ФОНОВЫЙ СЛОЙ КАРТЫ СВИТКА -->
         <img
-          src="./battle-bg.jpg?v=8"
+          src="./battle-bg.jpg?v=9"
           alt=""
           class="battle-bg-img"
           onerror="this.style.display = 'none'"
         />
 
-        <!-- ВЕРХНЯЯ ЗОНА: ПРОФИЛЬ ВРАГА СПРАВА -->
+        <!-- ВЕРХНЯЯ ЗОНА: ПРОФИЛЬ ВРАГА СЛЕВА -->
         <div class="battle-top-zone">
           <div class="combatant-card enemy-card">
             <div class="combatant-head">
@@ -549,6 +561,7 @@
                   :class="isMyTurnToPick ? 'my-turn' : 'enemy-turn'"
                 >
                   {{ isMyTurnToPick ? '⚔️ ВАШ ХОД' : '⏳ ХОД СОПЕРНИКА' }}
+                  <template v-if="pvp.match.lite_mode"> • 🌿 LITE</template>
                 </span>
                 <div class="ribbon-title">
                   <span v-if="isMyTurnToPick"
@@ -736,7 +749,7 @@
           </div>
         </div>
 
-        <!-- ВСПЛЫВАЮЩЕЕ ОКНО ВОПРОСА (ОВЕРЛЕЙ ПОВЕРХ КАРТЫ) -->
+        <!-- ВСПЛЫВАЮЩЕЕ ОКНО ВОПРОСА И СРАВНЕНИЯ ОТВЕТОВ (ОВЕРЛЕЙ ПОВЕРХ КАРТЫ) -->
         <div
           class="pvp-question-overlay"
           v-if="(pvp.phase === 'question' || pvp.phase === 'reveal') && pvp.activeQuestion"
@@ -793,45 +806,46 @@
                   Удар!
                 </button>
               </div>
+            </div>
 
-              <div
-                class="castle-duel-reveal"
-                v-if="pvp.phase === 'reveal' && pvp.castleRevealData"
-              >
-                <div class="true-answer-pill">
-                  Правильный ответ:
-                  <strong>{{ pvp.castleRevealData.trueNum }}</strong>
-                </div>
-                <div class="players-compare-grid">
-                  <div
-                    class="compare-col"
-                    :class="{ winner: pvp.castleRevealData.winnerNum === myPlayerNum }"
-                  >
-                    <div class="c-name">🔵 {{ user.display_name }}</div>
-                    <div class="c-val">{{ pvp.castleRevealData.myVal }}</div>
-                    <div class="c-time">{{ pvp.castleRevealData.myTime }}</div>
-                  </div>
-                  <div
-                    class="compare-col"
-                    :class="{ winner: pvp.castleRevealData.winnerNum === enemyPlayerNum }"
-                  >
-                    <div class="c-name">🟣 {{ enemyDisplayName }}</div>
-                    <div class="c-val">{{ pvp.castleRevealData.enemyVal }}</div>
-                    <div class="c-time">
-                      {{ pvp.castleRevealData.enemyTime }}
-                    </div>
-                  </div>
+            <!-- ОКНО СРАВНЕНИЯ ОТВЕТОВ ПОСЛЕ ДУЭЛИ ИЛИ ОСАДЫ -->
+            <div
+              class="castle-duel-reveal"
+              v-if="pvp.phase === 'reveal' && pvp.duelRevealData"
+            >
+              <div class="true-answer-pill">
+                Правильный ответ:
+                <strong>{{ pvp.duelRevealData.trueAnswer }}</strong>
+              </div>
+              <div class="players-compare-grid">
+                <div
+                  class="compare-col"
+                  :class="{
+                    winner: pvp.duelRevealData.winnerNum === myPlayerNum,
+                    'is-correct': pvp.duelRevealData.myOk
+                  }"
+                >
+                  <div class="c-name">🔵 {{ user.display_name }}</div>
+                  <div class="c-val">{{ pvp.duelRevealData.myVal }}</div>
+                  <div class="c-time">{{ pvp.duelRevealData.myTime }}</div>
                 </div>
                 <div
-                  class="duel-winner-banner"
-                  v-if="pvp.castleRevealData.winnerName"
+                  class="compare-col"
+                  :class="{
+                    winner: pvp.duelRevealData.winnerNum === enemyPlayerNum,
+                    'is-correct': pvp.duelRevealData.enemyOk
+                  }"
                 >
-                  <span
-                    >Победил в дуэли:
-                    <strong>{{ pvp.castleRevealData.winnerName }}</strong
-                    >!</span
-                  >
+                  <div class="c-name">🟣 {{ enemyDisplayName }}</div>
+                  <div class="c-val">{{ pvp.duelRevealData.enemyVal }}</div>
+                  <div class="c-time">{{ pvp.duelRevealData.enemyTime }}</div>
                 </div>
+              </div>
+              <div
+                class="duel-winner-banner"
+                v-if="pvp.duelRevealData.outcomeLabel"
+              >
+                {{ pvp.duelRevealData.outcomeLabel }}
               </div>
             </div>
 
@@ -886,7 +900,7 @@
       </section>
     </div>
 
-    <script src="config.js?v=8"></script>
-    <script src="game.js?v=8"></script>
+    <script src="config.js?v=9"></script>
+    <script src="game.js?v=9"></script>
   </body>
 </html>
