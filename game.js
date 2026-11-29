@@ -24,6 +24,17 @@ const BOARD_GRAPH = {
   castle_2: [6, 7],
 };
 
+// Короткие названия 7 провинций для щитов на поле боя
+const PROVINCE_NAMES = {
+  1: "Тотоми",
+  2: "Мусаси",
+  3: "Этиго",
+  4: "Синано",
+  5: "Кага",
+  6: "Муцу",
+  7: "Дэва",
+};
+
 const ALL_CATEGORY_IDS = [
   "math",
   "philosophy",
@@ -103,7 +114,7 @@ const SUBTOPICS_BY_CATEGORY = {
     "История компьютеров",
     "Искусственный интеллект",
     "Космонавтика и ракеты",
-    "Робототехника и механика",
+    "Роботехника и механика",
     "Интернет и кибербезопасность",
     "Энергетика будущего",
     "Великие изобретения",
@@ -113,7 +124,7 @@ const SUBTOPICS_BY_CATEGORY = {
 createApp({
   data() {
     return {
-      screen: "hub", // 'hub', 'building_detail', 'solo', 'solo_result', 'pvp_lobby', 'achievements', 'pvp_battle', 'pvp_result'
+      screen: "hub",
       tgAvatarUrl: null,
       showNickModal: false,
       nickInput: "",
@@ -214,10 +225,10 @@ createApp({
         waitingRoom: false,
         match: null,
         channel: null,
-        p1Name: "Синий клан",
+        p1Name: "Лазурный клан",
         p1Level: 1,
         p1Rating: 1000,
-        p2Name: "Алый клан",
+        p2Name: "Пурпурный клан",
         p2Level: 1,
         p2Rating: 1000,
         phase: "select",
@@ -484,6 +495,10 @@ createApp({
     }
   },
   methods: {
+    getProvinceName(cellId) {
+      return PROVINCE_NAMES[cellId] || String(cellId);
+    },
+
     getCategoryName(catId) {
       const found = this.buildings.find((b) => b.id === catId);
       return found ? found.name : catId;
@@ -663,7 +678,7 @@ createApp({
           `seen_questions_${this.user.telegram_id}_${catId}`,
         ) || "[]",
       );
-      const targetPool = 210; // 7 подтем * 30 вопросов
+      const targetPool = 210;
       return Math.min(100, Math.round((seen.length / targetPool) * 100));
     },
 
@@ -1098,8 +1113,8 @@ createApp({
     getCellClass(cellId) {
       const owner = this.getCellOwner(cellId);
       return {
-        "owner-1": owner === 1,
-        "owner-2": owner === 2,
+        "owner-self": owner === this.myPlayerNum,
+        "owner-enemy": owner === this.enemyPlayerNum,
         available:
           this.isMyTurnToPick &&
           !this.pvp.myChoice &&
@@ -1115,6 +1130,7 @@ createApp({
       if (!this.availableTargets.includes(target)) return;
 
       this.pvp.myChoice = target;
+      window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("light");
 
       const { data: latest } = await supabaseClient
         .from("matches")
@@ -1366,19 +1382,22 @@ createApp({
         this.pvp.timer = 20;
 
         const attackerIsMe = this.isMyTurnToAttack;
+        const provName = round.target_cell
+          ? this.getProvinceName(round.target_cell)
+          : "";
 
         if (round.conflict_type === "split") {
           this.pvp.isSpectator = false;
           this.pvp.bannerAlertClass = "";
-          this.pvp.currentDuelTitle = "🧭 Захват нейтральной территории!";
+          this.pvp.currentDuelTitle = "🧭 Захват нейтральной провинции!";
           this.pvp.activeQuestion =
             this.myPlayerNum === 1 ? round.q1 : round.q2;
         } else if (round.conflict_type === "solo_neutral") {
           this.pvp.isSpectator = !attackerIsMe;
           this.pvp.bannerAlertClass = attackerIsMe ? "alert-attack" : "";
           this.pvp.currentDuelTitle = attackerIsMe
-            ? `🧭 Захват нейтральной клетки №${round.target_cell}`
-            : "👁️ Соперник захватывает нейтральную территорию";
+            ? `🧭 Поход на провинцию ${provName}`
+            : "👁️ Соперник захватывает провинцию";
           this.pvp.activeQuestion = round.q_shared;
         } else if (round.conflict_type === "castle") {
           this.pvp.isSpectator = false;
@@ -1400,9 +1419,9 @@ createApp({
           this.pvp.currentDuelTitle =
             round.conflict_type === "duel_attack"
               ? attackerIsMe
-                ? `⚔️ АТАКА НА КЛЕТКУ №${round.target_cell}`
-                : `🛡️ ЗАЩИТА КЛЕТКИ №${round.target_cell}`
-              : `⚡ СТОЛКНОВЕНИЕ ЗА КЛЕТКУ №${round.target_cell}!`;
+                ? `⚔️ АТАКА НА ${provName.toUpperCase()}`
+                : `🛡️ ЗАЩИТА ${provName.toUpperCase()}`
+              : `⚡ БИТВА ЗА ${provName.toUpperCase()}!`;
           this.pvp.activeQuestion = round.q_shared;
         }
 
@@ -1479,7 +1498,20 @@ createApp({
         this.pvp.isProcessingRound = false;
         this.pvp.phase = "reveal";
         this.pvp.revealStatusText = round.reveal_text || "Подводим итоги...";
-        this.pvp.castleRevealData = round.castle_reveal || null;
+
+        if (round.castle_reveal) {
+          const cr = round.castle_reveal;
+          const amP1 = this.myPlayerNum === 1;
+          this.pvp.castleRevealData = {
+            ...cr,
+            myVal: amP1 ? cr.p1Val : cr.p2Val,
+            myTime: amP1 ? cr.p1Time : cr.p2Time,
+            enemyVal: amP1 ? cr.p2Val : cr.p1Val,
+            enemyTime: amP1 ? cr.p2Time : cr.p1Time,
+          };
+        } else {
+          this.pvp.castleRevealData = null;
+        }
 
         if (this.myPlayerNum === 1) {
           const delay = round.conflict_type === "castle" ? 4500 : 3500;
@@ -1497,6 +1529,12 @@ createApp({
         this.pvp.bannerAlertClass = "";
         this.pvp.roundSummaryText = round.summary;
         this.pvp.castleHitAnim = Boolean(round.castle_hit);
+
+        if (round.castle_hit) {
+          window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.(
+            "warning",
+          );
+        }
 
         if (this.myPlayerNum === 1) {
           setTimeout(async () => {
@@ -1532,22 +1570,25 @@ createApp({
 
     setupAnnounceVisuals(round) {
       const attackerIsMe = this.isMyTurnToAttack;
+      const provName = round.target_cell
+        ? this.getProvinceName(round.target_cell)
+        : "";
 
       if (round.conflict_type === "split") {
         const myTarget =
           this.myPlayerNum === 1 ? round.p1_choice : round.p2_choice;
         this.pvp.highlightedTarget = myTarget;
         this.pvp.bannerAlertClass = "";
-        this.pvp.announceTitle = `🧭 Вы выдвинулись на клетку №${myTarget}`;
+        this.pvp.announceTitle = `🧭 Поход в провинцию ${this.getProvinceName(myTarget)}`;
         this.pvp.announceSubtitle = "Соперник выбрал другую свободную землю";
       } else if (round.conflict_type === "solo_neutral") {
         this.pvp.highlightedTarget = attackerIsMe ? round.target_cell : null;
         this.pvp.bannerAlertClass = attackerIsMe ? "alert-attack" : "";
         this.pvp.announceTitle = attackerIsMe
-          ? `🧭 Вы захватываете нейтральную клетку №${round.target_cell}`
-          : "👁️ Соперник захватывает нейтральную территорию";
+          ? `🧭 Захват провинции ${provName}`
+          : "👁️ Соперник захватывает свободную землю";
         this.pvp.announceSubtitle = attackerIsMe
-          ? "Ответьте верно, чтобы занять её"
+          ? "Ответьте верно, чтобы присоединить её"
           : "Наблюдайте за ходом соперника";
       } else if (round.conflict_type === "castle") {
         this.pvp.highlightedTarget = round.target_castle;
@@ -1565,14 +1606,14 @@ createApp({
           ? "alert-attack"
           : "alert-defense";
         this.pvp.announceTitle = attackerIsMe
-          ? `⚔️ ВЫ НАПАЛИ НА КЛЕТКУ №${round.target_cell}!`
-          : `🛡️ ЗАЩИТА! СОПЕРНИК АТАКУЕТ ВАШУ КЛЕТКУ №${round.target_cell}!`;
+          ? `⚔️ ВЫ НАПАЛИ НА ПРОВИНЦИЮ ${provName}!`
+          : `🛡️ ЗАЩИТА! СОПЕРНИК АТАКУЕТ ${provName}!`;
         this.pvp.announceSubtitle =
           "Начинается Тотальная война! Победит быстрейший!";
       } else {
         this.pvp.highlightedTarget = round.target_cell;
         this.pvp.bannerAlertClass = "alert-attack";
-        this.pvp.announceTitle = `⚡ СТОЛКНОВЕНИЕ НА КЛЕТКЕ №${round.target_cell}!`;
+        this.pvp.announceTitle = `⚡ СТОЛКНОВЕНИЕ В ПРОВИНЦИИ ${provName}!`;
         this.pvp.announceSubtitle =
           "Оба выбрали одну цель! Начинается Тотальная война!";
       }
@@ -1760,6 +1801,7 @@ createApp({
       const elapsed = Date.now() - this.pvp.questionStartTime;
       this.pvp.myAnswer = option;
       this.pvp.myAnswerTime = elapsed;
+      window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("medium");
       await this.sendPvpAnswerToDb(option, elapsed);
     },
 
@@ -1774,6 +1816,7 @@ createApp({
       const val = String(this.pvp.myNumberInput).trim();
       this.pvp.myAnswer = val;
       this.pvp.myAnswerTime = elapsed;
+      window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("medium");
       await this.sendPvpAnswerToDb(val, elapsed);
     },
 
@@ -1872,7 +1915,6 @@ createApp({
               : winnerNum === 2
                 ? this.pvp.p2Name
                 : null,
-          winnerAvatar: winnerNum === 1 ? "🔵" : "🔴",
         };
         revealText =
           winnerNum > 0
@@ -1899,6 +1941,9 @@ createApp({
       let p2Hp = match.player2_hp;
       let summary = "";
       let castleHit = false;
+      const provName = round.target_cell
+        ? this.getProvinceName(round.target_cell)
+        : "";
 
       if (round.conflict_type === "split") {
         const p1Ok = round.p1_answer === round.q1.correct_answer;
@@ -1913,21 +1958,22 @@ createApp({
             c.id === round.p2_choice ? { ...c, owner: 2 } : c,
           );
         }
-        summary = `Синие: ${p1Ok ? "захватили клетку!" : "ошибка."} | Алые: ${p2Ok ? "захватили клетку!" : "ошибка."}`;
+        summary = `${this.pvp.p1Name}: ${p1Ok ? "провинция захвачена!" : "ошибка."} | ${this.pvp.p2Name}: ${p2Ok ? "провинция захвачена!" : "ошибка."}`;
       } else if (round.conflict_type === "solo_neutral") {
         const attackerIsP1 =
           Number(match.attacker_id) === Number(match.player1_id);
         const attackerAns = attackerIsP1 ? round.p1_answer : round.p2_answer;
         const isOk = attackerAns === round.q_shared.correct_answer;
         const attackerNum = attackerIsP1 ? 1 : 2;
+        const attackerName = attackerIsP1 ? this.pvp.p1Name : this.pvp.p2Name;
 
         if (isOk) {
           board = board.map((c) =>
             c.id === round.target_cell ? { ...c, owner: attackerNum } : c,
           );
-          summary = `${attackerNum === 1 ? "Синие 🔵" : "Алые 🔴"} захватили нейтральную клетку №${round.target_cell}!`;
+          summary = `${attackerName} захватывает провинцию ${provName}!`;
         } else {
-          summary = `${attackerNum === 1 ? "Синие 🔵" : "Алые 🔴"} ошиблись — клетка №${round.target_cell} осталась свободной.`;
+          summary = `${attackerName} ошибается — провинция ${provName} осталась свободной.`;
         }
       } else if (
         round.conflict_type === "duel_neutral" ||
@@ -1945,12 +1991,14 @@ createApp({
             (round.p1_time || 20000) <= (round.p2_time || 20000) ? 1 : 2;
 
         if (winnerNum > 0) {
+          const winnerName =
+            winnerNum === 1 ? this.pvp.p1Name : this.pvp.p2Name;
           board = board.map((c) =>
             c.id === round.target_cell ? { ...c, owner: winnerNum } : c,
           );
-          summary = `Клетку №${round.target_cell} удержали/забрали ${winnerNum === 1 ? "Синие 🔵" : "Алые 🔴"}!`;
+          summary = `Провинцию ${provName} забирает ${winnerName}!`;
         } else {
-          summary = `Оба ошиблись! Клетка №${round.target_cell} осталась у прежнего владельца.`;
+          summary = `Оба ошиблись! Провинция ${provName} осталась за прежним кланом.`;
         }
 
         if (round.triggered_total_war) {
@@ -1985,11 +2033,11 @@ createApp({
         if (attackerIsP1 && p1WinsCastle) {
           p2Hp = Math.max(0, p2Hp - 1);
           castleHit = true;
-          summary = `💥 ПРЯМОЕ ПОПАДАНИЕ! Замок Алых потерял 1 HP!`;
+          summary = `💥 ПРЯМОЕ ПОПАДАНИЕ! Замок ${this.pvp.p2Name} потерял 1 HP!`;
         } else if (!attackerIsP1 && p2WinsCastle) {
           p1Hp = Math.max(0, p1Hp - 1);
           castleHit = true;
-          summary = `💥 ПРЯМОЕ ПОПАДАНИЕ! Замок Синих потерял 1 HP!`;
+          summary = `💥 ПРЯМОЕ ПОПАДАНИЕ! Замок ${this.pvp.p1Name} потерял 1 HP!`;
         } else {
           summary = `🛡️ Замок выстоял! Атака успешно отражена.`;
         }

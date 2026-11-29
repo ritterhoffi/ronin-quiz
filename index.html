@@ -10,10 +10,14 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="style.css?v=4" />
+    <link rel="stylesheet" href="style.css?v=5" />
   </head>
   <body>
-    <div id="app" v-cloak>
+    <div
+      id="app"
+      v-cloak
+      :class="{ 'is-pvp-fullscreen': screen === 'pvp_battle' }"
+    >
       <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ О НОВОМ ДОСТИЖЕНИИ -->
       <div
         class="achievement-toast"
@@ -482,31 +486,57 @@
         </div>
       </div>
 
-      <!-- ЭКРАН 5: ПОЛЕ БОЯ PvP-ДУЭЛИ -->
+      <!-- ЭКРАН 5: ПОЛЕ БОЯ PvP-ДУЭЛИ (СВИТОК НА ВЕСЬ ЭКРАН) -->
       <section
         class="pvp-battle"
         :class="{ 'castle-hit-shake': pvp.castleHitAnim }"
         v-if="screen === 'pvp_battle' && pvp.match"
       >
-        <div class="combatant-bar enemy-bar">
-          <div class="combatant-meta">
-            <div class="combatant-avatar enemy">
-              {{ enemyPlayerNum === 1 ? '🔵' : '🔴' }}
-            </div>
-            <div>
-              <div class="combatant-name">{{ enemyDisplayName }}</div>
-              <div class="combatant-stats">
-                Ур. {{ enemyLevel }} • 🏆 {{ enemyRating }}
-              </div>
+        <!-- ВЕРХНЯЯ ЗОНА: ЗАМОК ВРАГА СЛЕВА + ПРОФИЛЬ ВРАГА СПРАВА -->
+        <div class="battle-top-zone">
+          <div class="enemy-castle-anchor">
+            <button
+              v-if="canAttackEnemyCastle || pvp.highlightedTarget === enemyCastleKey || pvp.myChoice === enemyCastleKey"
+              class="castle-assault-seal"
+              :class="{
+                selected: pvp.myChoice === enemyCastleKey,
+                'under-attack': pvp.highlightedTarget === enemyCastleKey
+              }"
+              @click="selectTarget(enemyCastleKey)"
+            >
+              <span class="seal-sub">КРЕПОСТЬ ВРАГА</span>
+              <strong>🎯 ШТУРМ ЗАМКА</strong>
+            </button>
+            <div
+              v-else
+              class="castle-status-tag enemy-tag"
+              :class="{ 'under-attack': pvp.highlightedTarget === enemyCastleKey }"
+            >
+              <span>Пурпурный замок</span>
             </div>
           </div>
-          <div class="castle-hp-pills">
-            <span v-for="n in 3" :key="n"
-              >{{ n <= enemyCastleHp ? '🏯' : '💥' }}</span
-            >
+
+          <div class="combatant-card enemy-card">
+            <div class="combatant-head">
+              <span class="clan-dot purple-dot"></span>
+              <span class="combatant-name">{{ enemyDisplayName }}</span>
+            </div>
+            <div class="combatant-stats">
+              Ур. {{ enemyLevel }} • 🏆 {{ enemyRating }}
+            </div>
+            <div class="castle-hp-row">
+              <span
+                v-for="n in 3"
+                :key="n"
+                class="hp-orb"
+                :class="n <= enemyCastleHp ? 'alive-purple' : 'broken'"
+                >{{ n <= enemyCastleHp ? '🏯' : '💥' }}</span
+              >
+            </div>
           </div>
         </div>
 
+        <!-- ВСПЛЫВАЮЩЕЕ ПРЕДЛОЖЕНИЕ НИЧЬЕЙ -->
         <div class="draw-offer-banner" v-if="hasIncomingDrawOffer">
           <div>🤝 Соперник предлагает ничью!</div>
           <div class="draw-offer-actions">
@@ -519,28 +549,31 @@
           </div>
         </div>
 
+        <!-- ЛЕНТА СТАТУСА ХОДА И ТАЙМЕРА ПОВЕРХ ФОНА -->
         <div
-          class="phase-banner"
+          class="scroll-status-ribbon"
           :class="pvp.bannerAlertClass"
           v-if="pvp.phase !== 'question' && pvp.phase !== 'reveal'"
         >
-          <div class="banner-top-row">
-            <div class="banner-status-text">
+          <div class="ribbon-main-row">
+            <div class="ribbon-text-block">
               <template v-if="pvp.phase === 'select'">
-                <div v-if="pvp.match.is_total_war" class="war-badge">
-                  🔥 ТОТАЛЬНАЯ ВОЙНА
+                <span v-if="pvp.match.is_total_war" class="war-badge"
+                  >🔥 ТОТАЛЬНАЯ ВОЙНА</span
+                >
+                <span v-else class="expansion-badge">🧭 ФАЗА ЭКСПАНСИИ</span>
+                <div class="ribbon-title">
+                  <span v-if="isMyTurnToPick"
+                    >⚔️ Ваш ход! Выберите провинцию</span
+                  >
+                  <span v-else>⏳ Ход соперника...</span>
                 </div>
-                <div v-else class="expansion-badge">🧭 ФАЗА ЭКСПАНСИИ</div>
-                <strong>
-                  <span v-if="isMyTurnToPick">⚔️ Ваш ход! Выберите цель</span>
-                  <span v-else>⏳ Ход соперника... Ожидайте</span>
-                </strong>
               </template>
               <template v-else-if="pvp.phase === 'announce'">
-                <strong>{{ pvp.announceTitle }}</strong>
+                <div class="ribbon-title">{{ pvp.announceTitle }}</div>
               </template>
               <template v-else-if="pvp.phase === 'round_result'">
-                <strong>Итоги раунда</strong>
+                <div class="ribbon-title">Итоги раунда</div>
               </template>
             </div>
 
@@ -555,226 +588,240 @@
 
           <div class="phase-hint" v-if="pvp.phase === 'select'">
             <span v-if="pvp.myChoice && pvp.myChoice !== 'waiting_attacker'"
-              >Цель выбрана! Ожидание...</span
+              >Цель выбрана! Ожидание соперника...</span
             >
             <span v-else-if="!isMyTurnToPick"
-              >Соперник выбирает территорию</span
+              >Соперник определяет направление удара</span
             >
-            <span v-else>Нажмите на подсвеченную клетку</span>
+            <span v-else>Нажмите на подсвеченный щит провинции</span>
           </div>
           <div class="phase-hint" v-else-if="pvp.phase === 'announce'">
             {{ pvp.announceSubtitle }}
           </div>
         </div>
 
-        <div
-          class="tactical-board-vertical"
-          v-if="pvp.phase === 'select' || pvp.phase === 'announce' || pvp.phase === 'round_result'"
-        >
+        <!-- ЦЕНТРАЛЬНОЕ ПОЛЕ БОЯ: 7 ЩИТОВ ПРОВИНЦИЙ ПОВЕРХ ФОНА БЕЗ ОКНА -->
+        <div class="center-battlefield-area">
           <div
-            class="castle-node-v"
-            :class="[
-              enemyPlayerNum === 1 ? 'p1-castle' : 'p2-castle',
-              {
-                attackable: canAttackEnemyCastle,
-                selected: pvp.myChoice === enemyCastleKey,
-                'under-attack': pvp.highlightedTarget === enemyCastleKey
-              }
-            ]"
-            @click="selectTarget(enemyCastleKey)"
-          >
-            <span v-if="pvp.highlightedTarget === enemyCastleKey"
-              >🎯 ШТУРМ ЗАМКА!</span
-            >
-            <span v-else>🏯 Замок соперника</span>
-          </div>
-
-          <div
-            class="board-row"
-            v-for="(row, rIdx) in orientedBoardRows"
-            :key="rIdx"
+            class="shields-board"
+            v-if="pvp.phase === 'select' || pvp.phase === 'announce' || pvp.phase === 'round_result'"
           >
             <div
-              v-for="cellId in row"
-              :key="cellId"
-              class="hex-cell"
-              :class="getCellClass(cellId)"
-              @click="selectTarget(cellId)"
+              class="shield-row"
+              v-for="(row, rIdx) in orientedBoardRows"
+              :key="rIdx"
             >
-              <span v-if="pvp.highlightedTarget === cellId">🎯</span>
-              <span v-else>{{ cellId }}</span>
-            </div>
-          </div>
-
-          <div
-            class="castle-node-v my-castle"
-            :class="[
-              myPlayerNum === 1 ? 'p1-castle' : 'p2-castle',
-              { 'under-attack': pvp.highlightedTarget === myCastleKey }
-            ]"
-          >
-            <span v-if="pvp.highlightedTarget === myCastleKey"
-              >🚨 ЗАЩИТА ЗАМКА!</span
-            >
-            <span v-else>🏯 Ваш замок</span>
-          </div>
-        </div>
-
-        <div
-          class="round-summary-card"
-          :class="{ 'explosion-banner': pvp.castleHitAnim }"
-          v-if="pvp.phase === 'round_result'"
-        >
-          <div class="explosion-icon" v-if="pvp.castleHitAnim">💥🔥💥</div>
-          <p>{{ pvp.roundSummaryText }}</p>
-        </div>
-
-        <div
-          class="question-card"
-          v-if="(pvp.phase === 'question' || pvp.phase === 'reveal') && pvp.activeQuestion"
-        >
-          <div class="question-module-header">
-            <div>
-              <div class="q-title-badge">{{ pvp.currentDuelTitle }}</div>
-              <div class="q-category no-bottom-margin">
-                {{ getCategoryName(pvp.activeQuestion.category) }}
-              </div>
-            </div>
-            <div
-              class="question-timer-box"
-              :class="{ urgent: pvp.timer <= 5 }"
-              v-if="pvp.phase === 'question'"
-            >
-              <span class="hourglass-spin">⏳</span>
-              <span>{{ pvp.timer }}с</span>
-            </div>
-          </div>
-
-          <h2 class="q-text">{{ pvp.activeQuestion.question }}</h2>
-
-          <div class="options-list" v-if="pvp.activeQuestion.type === 'choice'">
-            <button
-              v-for="opt in pvp.activeQuestion.options"
-              :key="opt"
-              class="option-btn"
-              :class="getPvpOptionClass(opt)"
-              :disabled="pvp.phase === 'reveal' || pvp.myAnswer !== null || pvp.isSpectator"
-              @click="submitPvpChoice(opt)"
-            >
-              {{ opt }}
-            </button>
-          </div>
-
-          <div v-else>
-            <div class="number-input-box" v-if="pvp.phase === 'question'">
-              <input
-                type="number"
-                v-model="pvp.myNumberInput"
-                placeholder="Точное число..."
-                :disabled="pvp.myAnswer !== null"
-              />
               <button
-                class="submit-num-btn"
-                :disabled="pvp.myAnswer !== null || !pvp.myNumberInput"
-                @click="submitPvpNumber"
+                v-for="cellId in row"
+                :key="cellId"
+                type="button"
+                class="province-shield"
+                :class="getCellClass(cellId)"
+                @click="selectTarget(cellId)"
               >
-                Удар!
+                <span class="shield-inner-frame"></span>
+                <span
+                  class="shield-kamon"
+                  v-if="pvp.highlightedTarget === cellId"
+                  >🎯</span
+                >
+                <span
+                  class="shield-kamon"
+                  v-else-if="getCellOwner(cellId) === myPlayerNum"
+                  >💠</span
+                >
+                <span
+                  class="shield-kamon"
+                  v-else-if="getCellOwner(cellId) === enemyPlayerNum"
+                  >⚜️</span
+                >
+                <span class="shield-kamon neutral-dot" v-else>◈</span>
+                <span class="shield-name">{{ getProvinceName(cellId) }}</span>
               </button>
             </div>
+          </div>
 
-            <div
-              class="castle-duel-reveal"
-              v-if="pvp.phase === 'reveal' && pvp.castleRevealData"
-            >
-              <div class="true-answer-pill">
-                Правильный ответ:
-                <strong>{{ pvp.castleRevealData.trueNum }}</strong>
+          <!-- ИТОГ РАУНДА ПОВЕРХ КАРТЫ -->
+          <div
+            class="round-summary-card"
+            :class="{ 'explosion-banner': pvp.castleHitAnim }"
+            v-if="pvp.phase === 'round_result'"
+          >
+            <div class="explosion-icon" v-if="pvp.castleHitAnim">💥🔥💥</div>
+            <p>{{ pvp.roundSummaryText }}</p>
+          </div>
+        </div>
+
+        <!-- НИЖНЯЯ ЗОНА: ПРОФИЛЬ ИГРОКА СЛЕВА + ВАШ ЗАМОК СПРАВА -->
+        <div class="battle-bottom-zone">
+          <div class="self-side-column">
+            <div class="combatant-card self-card">
+              <div class="combatant-head">
+                <span class="clan-dot blue-dot"></span>
+                <span class="combatant-name">{{ user.display_name }}</span>
               </div>
-              <div class="players-compare-grid">
-                <div
-                  class="compare-col"
-                  :class="{ winner: pvp.castleRevealData.winnerNum === 1 }"
+              <div class="combatant-stats">
+                Ур. {{ user.level }} • 🏆 {{ user.rating }}
+              </div>
+              <div class="castle-hp-row">
+                <span
+                  v-for="n in 3"
+                  :key="n"
+                  class="hp-orb"
+                  :class="n <= myCastleHp ? 'alive-blue' : 'broken'"
+                  >{{ n <= myCastleHp ? '🏯' : '💥' }}</span
                 >
-                  <div class="c-name">🔵 {{ pvp.p1Name }}</div>
-                  <div class="c-val">{{ pvp.castleRevealData.p1Val }}</div>
-                  <div class="c-time">{{ pvp.castleRevealData.p1Time }}</div>
-                </div>
-                <div
-                  class="compare-col"
-                  :class="{ winner: pvp.castleRevealData.winnerNum === 2 }"
-                >
-                  <div class="c-name">🔴 {{ pvp.p2Name }}</div>
-                  <div class="c-val">{{ pvp.castleRevealData.p2Val }}</div>
-                  <div class="c-time">{{ pvp.castleRevealData.p2Time }}</div>
+              </div>
+            </div>
+
+            <div class="battle-control-actions">
+              <button
+                class="ctrl-btn draw-btn"
+                :disabled="pvp.drawOfferedByMe || hasIncomingDrawOffer"
+                @click="offerDraw"
+              >
+                <span v-if="pvp.drawOfferedByMe">🤝 Предложена</span>
+                <span v-else>🤝 Ничья</span>
+              </button>
+              <button class="ctrl-btn surrender-btn" @click="surrenderMatch">
+                🏳️ Сдаться
+              </button>
+            </div>
+          </div>
+
+          <div class="self-castle-anchor">
+            <div
+              class="castle-status-tag self-tag"
+              :class="{ 'under-attack': pvp.highlightedTarget === myCastleKey }"
+            >
+              <span v-if="pvp.highlightedTarget === myCastleKey"
+                >🚨 ЗАЩИТА ЗАМКА!</span
+              >
+              <span v-else>Лазурный замок</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ВСПЛЫВАЮЩЕЕ ОКНО ВОПРОСА (ОВЕРЛЕЙ ПОВЕРХ КАРТЫ) -->
+        <div
+          class="pvp-question-overlay"
+          v-if="(pvp.phase === 'question' || pvp.phase === 'reveal') && pvp.activeQuestion"
+        >
+          <div class="question-card pvp-modal-card">
+            <div class="question-module-header">
+              <div>
+                <div class="q-title-badge">{{ pvp.currentDuelTitle }}</div>
+                <div class="q-category no-bottom-margin">
+                  {{ getCategoryName(pvp.activeQuestion.category) }}
                 </div>
               </div>
               <div
-                class="duel-winner-banner"
-                v-if="pvp.castleRevealData.winnerName"
+                class="question-timer-box"
+                :class="{ urgent: pvp.timer <= 5 }"
+                v-if="pvp.phase === 'question'"
               >
-                <span class="winner-avatar"
-                  >{{ pvp.castleRevealData.winnerAvatar }}</span
-                >
-                <span
-                  >Победил в дуэли:
-                  <strong>{{ pvp.castleRevealData.winnerName }}</strong>!</span
-                >
+                <span class="hourglass-spin">⏳</span>
+                <span>{{ pvp.timer }}с</span>
               </div>
             </div>
-          </div>
 
-          <div class="waiting-opponent-answer" v-if="pvp.phase === 'question'">
-            <template v-if="pvp.isSpectator">
-              <span v-if="!pvp.spectatorSeenAnswer"
-                >👁️ Соперник обдумывает ответ...</span
+            <h2 class="q-text">{{ pvp.activeQuestion.question }}</h2>
+
+            <div
+              class="options-list"
+              v-if="pvp.activeQuestion.type === 'choice'"
+            >
+              <button
+                v-for="opt in pvp.activeQuestion.options"
+                :key="opt"
+                class="option-btn"
+                :class="getPvpOptionClass(opt)"
+                :disabled="pvp.phase === 'reveal' || pvp.myAnswer !== null || pvp.isSpectator"
+                @click="submitPvpChoice(opt)"
               >
-              <span v-else>Соперник выбрал вариант! Проверяем...</span>
-            </template>
-            <template v-else-if="pvp.myAnswer !== null">
-              Ответ принят ({{ (pvp.myAnswerTime / 1000).toFixed(2) }}с)! Ждем
-              соперника...
-            </template>
-          </div>
-          <div
-            class="waiting-opponent-answer reveal-done-text"
-            v-else-if="pvp.phase === 'reveal'"
-          >
-            {{ pvp.revealStatusText }}
-          </div>
-        </div>
+                {{ opt }}
+              </button>
+            </div>
 
-        <div class="bottom-self-zone">
-          <div class="combatant-bar self-bar">
-            <div class="combatant-meta">
-              <div class="combatant-avatar self">
-                {{ myPlayerNum === 1 ? '🔵' : '🔴' }}
+            <div v-else>
+              <div class="number-input-box" v-if="pvp.phase === 'question'">
+                <input
+                  type="number"
+                  v-model="pvp.myNumberInput"
+                  placeholder="Точное число..."
+                  :disabled="pvp.myAnswer !== null"
+                />
+                <button
+                  class="submit-num-btn"
+                  :disabled="pvp.myAnswer !== null || !pvp.myNumberInput"
+                  @click="submitPvpNumber"
+                >
+                  Удар!
+                </button>
               </div>
-              <div>
-                <div class="combatant-name">{{ user.display_name }} (Вы)</div>
-                <div class="combatant-stats">
-                  Ур. {{ user.level }} • 🏆 {{ user.rating }}
+
+              <div
+                class="castle-duel-reveal"
+                v-if="pvp.phase === 'reveal' && pvp.castleRevealData"
+              >
+                <div class="true-answer-pill">
+                  Правильный ответ:
+                  <strong>{{ pvp.castleRevealData.trueNum }}</strong>
+                </div>
+                <div class="players-compare-grid">
+                  <div
+                    class="compare-col"
+                    :class="{ winner: pvp.castleRevealData.winnerNum === myPlayerNum }"
+                  >
+                    <div class="c-name">🔵 {{ user.display_name }}</div>
+                    <div class="c-val">{{ pvp.castleRevealData.myVal }}</div>
+                    <div class="c-time">{{ pvp.castleRevealData.myTime }}</div>
+                  </div>
+                  <div
+                    class="compare-col"
+                    :class="{ winner: pvp.castleRevealData.winnerNum === enemyPlayerNum }"
+                  >
+                    <div class="c-name">🟣 {{ enemyDisplayName }}</div>
+                    <div class="c-val">{{ pvp.castleRevealData.enemyVal }}</div>
+                    <div class="c-time">
+                      {{ pvp.castleRevealData.enemyTime }}
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="duel-winner-banner"
+                  v-if="pvp.castleRevealData.winnerName"
+                >
+                  <span
+                    >Победил в дуэли:
+                    <strong>{{ pvp.castleRevealData.winnerName }}</strong
+                    >!</span
+                  >
                 </div>
               </div>
             </div>
-            <div class="castle-hp-pills">
-              <span v-for="n in 3" :key="n"
-                >{{ n <= myCastleHp ? '🏯' : '💥' }}</span
-              >
-            </div>
-          </div>
 
-          <div class="battle-control-actions">
-            <button
-              class="ctrl-btn draw-btn"
-              :disabled="pvp.drawOfferedByMe || hasIncomingDrawOffer"
-              @click="offerDraw"
+            <div
+              class="waiting-opponent-answer"
+              v-if="pvp.phase === 'question'"
             >
-              <span v-if="pvp.drawOfferedByMe">🤝 Ничья предложена</span>
-              <span v-else>🤝 Предложить ничью</span>
-            </button>
-            <button class="ctrl-btn surrender-btn" @click="surrenderMatch">
-              🏳️ Сдаться
-            </button>
+              <template v-if="pvp.isSpectator">
+                <span v-if="!pvp.spectatorSeenAnswer"
+                  >👁️ Соперник обдумывает ответ...</span
+                >
+                <span v-else>Соперник выбрал вариант! Проверяем...</span>
+              </template>
+              <template v-else-if="pvp.myAnswer !== null">
+                Ответ принят ({{ (pvp.myAnswerTime / 1000).toFixed(2) }}с)! Ждем
+                соперника...
+              </template>
+            </div>
+            <div
+              class="waiting-opponent-answer reveal-done-text"
+              v-else-if="pvp.phase === 'reveal'"
+            >
+              {{ pvp.revealStatusText }}
+            </div>
           </div>
         </div>
       </section>
@@ -805,7 +852,7 @@
       </section>
     </div>
 
-    <script src="config.js?v=4"></script>
-    <script src="game.js?v=4"></script>
+    <script src="config.js?v=5"></script>
+    <script src="game.js?v=5"></script>
   </body>
 </html>
