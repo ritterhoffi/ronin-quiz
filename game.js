@@ -114,7 +114,7 @@ const SUBTOPICS_BY_CATEGORY = {
     "История компьютеров",
     "Искусственный интеллект",
     "Космонавтика и ракеты",
-    "Робототехника и механика",
+    "Роботехника и механика",
     "Интернет и кибербезопасность",
     "Энергетика будущего",
     "Великие изобретения",
@@ -125,6 +125,7 @@ createApp({
   data() {
     return {
       screen: "hub",
+      hallOfFameTab: "crests", // 'crests' | 'frames'
       tgAvatarUrl: null,
       showNickModal: false,
       nickInput: "",
@@ -138,6 +139,7 @@ createApp({
         xp: 0,
         rating: 1000,
         equipped_achievement: null,
+        equipped_frame: null,
       },
       stats: {
         soloCorrectTotal: 0,
@@ -341,6 +343,60 @@ createApp({
         },
       ];
     },
+    avatarFramesList() {
+      const achMap = {};
+      this.achievementsList.forEach((a) => {
+        achMap[a.id] = a;
+      });
+
+      const definitions = [
+        {
+          id: "jade_bamboo",
+          achId: "first_step",
+          title: "Нефритовый бамбук",
+          desc: "Спокойный зелёный ореол ученика на пути знаний",
+        },
+        {
+          id: "imperial_gold",
+          achId: "tower_master",
+          title: "Золото Императора",
+          desc: "Сияющая золотая оправа для покорителей вершин",
+        },
+        {
+          id: "eight_paths",
+          achId: "polymath",
+          title: "Аметист Восьми Путей",
+          desc: "Мистическое пурпурное свечение мудреца",
+        },
+        {
+          id: "shogun_crimson",
+          achId: "first_duel_win",
+          title: "Киноварь Сёгуна",
+          desc: "Алый боевой контур победителя дуэлей",
+        },
+        {
+          id: "azure_conqueror",
+          achId: "conqueror",
+          title: "Лазурный стяг",
+          desc: "Небесный ореол полководца, захватившего провинции",
+        },
+        {
+          id: "forged_flame",
+          achId: "architect",
+          title: "Пламя закалки",
+          desc: "Огненно-золотой обвод закалённого мастера",
+        },
+      ];
+
+      return definitions.map((d) => {
+        const req = achMap[d.achId];
+        return {
+          ...d,
+          reqTitle: req ? req.title : "",
+          unlocked: Boolean(req?.unlocked),
+        };
+      });
+    },
     unlockedAchievements() {
       return this.achievementsList.filter((a) => a.unlocked);
     },
@@ -352,6 +408,14 @@ createApp({
       return (
         this.unlockedAchievements.find(
           (a) => a.id === this.user.equipped_achievement,
+        ) || null
+      );
+    },
+    equippedFrame() {
+      if (!this.user.equipped_frame) return null;
+      return (
+        this.avatarFramesList.find(
+          (f) => f.id === this.user.equipped_frame && f.unlocked,
         ) || null
       );
     },
@@ -519,6 +583,9 @@ createApp({
 
       const equipped = localStorage.getItem(`equipped_ach_${uid}`);
       if (equipped) this.user.equipped_achievement = equipped;
+
+      const equippedFrame = localStorage.getItem(`equipped_frame_${uid}`);
+      if (equippedFrame) this.user.equipped_frame = equippedFrame;
     },
 
     saveStatsAndCheckAchievements() {
@@ -538,6 +605,12 @@ createApp({
           if (!this.user.equipped_achievement) {
             this.equipAchievement(ach.id);
           }
+          if (!this.user.equipped_frame) {
+            const matchingFrame = this.avatarFramesList.find(
+              (f) => f.achId === ach.id,
+            );
+            if (matchingFrame) this.equipFrame(matchingFrame.id);
+          }
           setTimeout(() => {
             if (this.toastAchievement?.id === ach.id)
               this.toastAchievement = null;
@@ -553,6 +626,26 @@ createApp({
     equipAchievement(achId) {
       this.user.equipped_achievement = achId;
       localStorage.setItem(`equipped_ach_${this.user.telegram_id}`, achId);
+    },
+
+    equipFrame(frameId) {
+      this.user.equipped_frame = frameId;
+      if (frameId) {
+        localStorage.setItem(
+          `equipped_frame_${this.user.telegram_id}`,
+          frameId,
+        );
+      } else {
+        localStorage.removeItem(`equipped_frame_${this.user.telegram_id}`);
+      }
+    },
+
+    toggleEquipFrame(frameId) {
+      if (this.user.equipped_frame === frameId) {
+        this.equipFrame(null);
+      } else {
+        this.equipFrame(frameId);
+      }
     },
 
     saveRecentOpponent(id, name) {
@@ -1451,7 +1544,6 @@ createApp({
         }
       }
 
-      // Ускоренный переход к раскрытию, как только ответили все нужные стороны
       if (
         round.phase === "question" &&
         this.myPlayerNum === 1 &&
@@ -1497,7 +1589,7 @@ createApp({
         }
 
         if (this.myPlayerNum === 1) {
-          const delay = round.conflict_type === "solo_neutral" ? 1800 : 2800;
+          const delay = round.conflict_type === "solo_neutral" ? 3600 : 5600;
           setTimeout(async () => {
             await this.resolveRoundOutcome(match, round);
           }, delay);
@@ -1612,7 +1704,6 @@ createApp({
 
       let { data } = await query;
 
-      // Если в выбранных темах мало простых вопросов, мягко добираем лёгкие из всех тем
       if (liteMode && type === "choice" && (!data || data.length === 0)) {
         const fallbackEasy = await supabaseClient
           .from("questions")
@@ -1642,7 +1733,6 @@ createApp({
         return { question: picked, resetUsed: false };
       }
 
-      // Если все вопросы уже встречались в сессии, сбрасываем историю только по текущему набору
       const picked = data[Math.floor(Math.random() * data.length)];
       this.pvp.sessionUsedQuestionIds = [picked.id];
       return { question: picked, resetUsed: true };
@@ -1661,7 +1751,6 @@ createApp({
         ...(round.draw_offer_by ? { draw_offer_by: round.draw_offer_by } : {}),
       };
 
-      // 1. Штурм замка соперника
       if (attackerChoice === "castle_1" || attackerChoice === "castle_2") {
         const { question: qShared, resetUsed } = await this.getUniqueQuestion(
           cats,
@@ -1694,7 +1783,6 @@ createApp({
       );
       const defenderNum = attackerIsP1 ? 2 : 1;
 
-      // 2. Атака на провинцию соперника
       if (targetCellObj && targetCellObj.owner === defenderNum) {
         const { question: qShared, resetUsed } = await this.getUniqueQuestion(
           cats,
@@ -1722,7 +1810,6 @@ createApp({
         return;
       }
 
-      // 3. Захват нейтральной провинции
       const { question: qShared, resetUsed } = await this.getUniqueQuestion(
         cats,
         "choice",
@@ -1903,15 +1990,20 @@ createApp({
         const defenderOk = defenderNum === 1 ? p1Ok : p2Ok;
         const attackerOk = attackerNum === 1 ? p1Ok : p2Ok;
 
+        const defenderName =
+          defenderNum === 1 ? this.pvp.p1Name : this.pvp.p2Name;
+        const attackerName =
+          attackerNum === 1 ? this.pvp.p1Name : this.pvp.p2Name;
+
         let winnerNum = defenderNum;
-        let outcomeLabel = `🛡️ Защита удержала провинцию (${defenderNum === 1 ? this.pvp.p1Name : this.pvp.p2Name})`;
+        let outcomeLabel = `🛡️ ${defenderName} удержал провинцию`;
 
         if (!defenderOk && attackerOk) {
           winnerNum = attackerNum;
-          outcomeLabel = `⚔️ Провинцию забрал атакующий (${attackerNum === 1 ? this.pvp.p1Name : this.pvp.p2Name})`;
+          outcomeLabel = `⚔️ ${attackerName} забрал провинцию`;
         } else if (!defenderOk && !attackerOk) {
           winnerNum = 0;
-          outcomeLabel = "Оба ошиблись — провинция осталась у хозяина";
+          outcomeLabel = `🛡️ Оба ошиблись — провинция осталась за ${defenderName}`;
         }
 
         duelReveal = {
@@ -1985,16 +2077,15 @@ createApp({
         const attackerName =
           attackerNum === 1 ? this.pvp.p1Name : this.pvp.p2Name;
 
-        // Если защищающийся ответил правильно — территория всегда остаётся за ним
-        if (defenderOk) {
-          summary = `🛡️ ${defenderName} верно защитил провинцию ${provName}!`;
-        } else if (attackerOk) {
+        if (!defenderOk && attackerOk) {
           board = board.map((c) =>
             c.id === round.target_cell ? { ...c, owner: attackerNum } : c,
           );
           summary = `⚔️ ${attackerName} захватывает провинцию ${provName}!`;
+        } else if (defenderOk) {
+          summary = `🛡️ ${defenderName} защитил провинцию ${provName}!`;
         } else {
-          summary = `Оба ошиблись! Провинция ${provName} осталась за ${defenderName}.`;
+          summary = `🛡️ Оба ошиблись — провинция ${provName} осталась за ${defenderName}.`;
         }
       } else if (round.conflict_type === "castle") {
         const trueNum = Number(round.q_shared.correct_answer);

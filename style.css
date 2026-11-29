@@ -1451,7 +1451,7 @@ body {
 }
 
 /* =========================================================
-   10. ЦЕНТРАЛЬНАЯ АРЕНА: 1 (ЗАМОК) — 2 — 3 — 2 — 1 (ЗАМОК)
+   10. ЦЕНТРАЛЬНАЯ АРЕНА: ЖЁСТКАЯ ФИКСАЦИЯ БЕЗ СКАЧКОВ
    ========================================================= */
 .center-battlefield-area {
   position: relative;
@@ -1469,7 +1469,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .shield-row {
@@ -1478,7 +1478,7 @@ body {
   gap: 12px;
 }
 
-/* ИНДИВИДУАЛЬНЫЕ КЛЕТКИ ЗАМКОВ (ВОСЬМИУГОЛЬНАЯ ЦИТАДЕЛЬ-ПЕЧАТЬ) */
+/* ИНДИВИДУАЛЬНЫЕ КЛЕТКИ ЗАМКОВ */
 .castle-hex-cell {
   position: relative;
   width: 98px;
@@ -1505,7 +1505,6 @@ body {
   cursor: default;
   filter: drop-shadow(0 5px 8px rgba(30, 26, 24, 0.35));
   transition:
-    transform 0.18s ease,
     filter 0.2s ease,
     background-color 0.25s ease;
 }
@@ -1606,20 +1605,14 @@ body {
 
 .castle-hex-cell.available {
   cursor: pointer;
-  filter: drop-shadow(0 0 12px rgba(250, 204, 21, 1));
-  animation: pulseShield 1.25s infinite ease-in-out;
+  animation: glowGold 1.4s infinite ease-in-out;
 }
 
 .castle-hex-cell.available::before {
   background: #facc15;
 }
 
-.castle-hex-cell.available:active {
-  transform: scale(0.95);
-}
-
 .castle-hex-cell.selected {
-  transform: scale(1.08);
   background: #eab308;
   color: var(--ink-primary);
   filter: drop-shadow(0 0 14px rgba(250, 204, 21, 1));
@@ -1634,7 +1627,7 @@ body {
   text-shadow: none;
 }
 
-/* ОБЫЧНЫЕ 7 ПРОВИНЦИЙ (ЗАОСТРЁННЫЕ САМУРАЙСКИЕ ЩИТЫ) */
+/* ОБЫЧНЫЕ 7 ПРОВИНЦИЙ (ЖЁСТКО НА СВОИХ МЕСТАХ, БЕЗ SCALE) */
 .province-shield {
   position: relative;
   width: 80px;
@@ -1654,8 +1647,7 @@ body {
   cursor: default;
   filter: drop-shadow(0 4px 6px rgba(30, 26, 24, 0.25));
   transition:
-    transform 0.18s ease,
-    background-color 0.3s ease,
+    background-color 0.25s ease,
     filter 0.2s ease;
 }
 
@@ -1754,21 +1746,15 @@ body {
 
 .province-shield.available {
   cursor: pointer;
-  filter: drop-shadow(0 0 9px rgba(234, 179, 8, 0.95));
-  animation: pulseShield 1.35s infinite ease-in-out;
+  animation: glowGold 1.4s infinite ease-in-out;
 }
 
 .province-shield.available::before {
   background: #facc15;
 }
 
-.province-shield.available:active {
-  transform: scale(0.95);
-}
-
 .province-shield.selected,
 .province-shield.under-attack {
-  transform: scale(1.09);
   background: #eab308;
   color: var(--ink-primary);
   filter: drop-shadow(0 0 13px rgba(250, 204, 21, 1));
@@ -1784,74 +1770,83 @@ body {
   background: rgba(30, 26, 24, 0.35);
 }
 
-/* МИГАНИЕ ФИОЛЕТОВЫМ ПРИ ЗАХВАТЕ НЕЙТРАЛЬНОЙ ТЕРРИТОРИИ ВРАГОМ */
+/* МИГАНИЕ ФИОЛЕТОВЫМ ПРИ ЗАХВАТЕ НЕЙТРАЛЬНОЙ ТЕРРИТОРИИ ВРАГОМ (БЕЗ SCALE) */
 .province-shield.enemy-capturing {
   background: rgba(124, 58, 237, 0.92);
   color: #ffffff;
-  filter: drop-shadow(0 0 14px rgba(167, 139, 250, 0.95));
-  animation: pulsePurpleCapture 0.8s infinite ease-in-out;
+  animation: glowPurple 0.9s infinite ease-in-out;
 }
 
 .province-shield.enemy-capturing::before {
   background: #e9d5ff;
 }
 
-@keyframes pulsePurpleCapture {
+@keyframes glowPurple {
   0%,
   100% {
-    transform: scale(1.02);
-    filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.75));
+    filter: drop-shadow(0 0 6px rgba(139, 92, 246, 0.65));
   }
   50% {
-    transform: scale(1.12);
-    filter: drop-shadow(0 0 18px rgba(196, 181, 253, 1));
+    filter: drop-shadow(0 0 16px rgba(196, 181, 253, 1));
   }
 }
 
-@keyframes pulseShield {
+@keyframes glowGold {
   0%,
   100% {
-    transform: scale(1);
+    filter: drop-shadow(0 0 5px rgba(234, 179, 8, 0.6));
   }
   50% {
-    transform: scale(1.05);
+    filter: drop-shadow(0 0 13px rgba(250, 204, 21, 1));
   }
 }
 
-/* НИЖНЯЯ ЗОНА: ПРОФИЛЬ ИГРОКА И КНОПКИ В ОДНУ СТРОКУ */
+/* ФИКСИРОВАННАЯ ПЛАШКА ИТОГА РАУНДА ПОВЕРХ НИЗА АРЕНЫ (НЕ ДВИГАЕТ СЕТКУ) */
+.round-summary-card {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 8px);
+  background: rgba(251, 248, 242, 0.95);
+  backdrop-filter: blur(6px);
+  border: 1.5px solid #eab308;
+  border-radius: 14px;
+  padding: 7px 12px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-primary);
+  box-shadow: var(--shadow-float);
+  z-index: 20;
+}
+
+/* НИЖНЯЯ ЗОНА: КНОПКИ В 1 СТОЛБЕЦ СЛЕВА + ПРОФИЛЬ ИГРОКА СПРАВА */
 .battle-bottom-zone {
   position: relative;
   display: flex;
-  justify-content: flex-start;
+  justify-content: space-between;
   align-items: flex-end;
+  gap: 8px;
   z-index: 25;
-}
-
-.self-side-column {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  width: 156px;
 }
 
 .battle-control-actions {
   display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  gap: 5px;
-  width: 100%;
+  flex-direction: column;
+  gap: 6px;
+  width: 118px;
 }
 
 .ctrl-btn {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 4px;
-  border-radius: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 12px;
   border: 1px solid var(--border-ink-strong);
   background: rgba(251, 248, 242, 0.94);
   backdrop-filter: blur(4px);
   color: var(--ink-primary);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
@@ -2071,4 +2066,196 @@ body {
   75% {
     transform: translateX(-4px);
   }
+}
+/* =========================================================
+   ВКЛАДКИ ЗАЛА СЛАВЫ (ГЕРБ / РАМКА) И РАМКИ АВАТАРКИ
+   ========================================================= */
+.hof-tabs {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  background: var(--bg-parchment-top);
+  padding: 4px;
+  border-radius: 13px;
+  border: 1px solid var(--border-ink);
+}
+
+.hof-tab-btn {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.hof-tab-btn.active {
+  background: var(--crimson);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(198, 48, 38, 0.28);
+}
+
+.frame-preview-wrap {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.frame-preview-avatar {
+  width: 44px;
+  height: 44px;
+  cursor: default;
+}
+
+.frame-lock-badge {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  font-size: 13px;
+  background: var(--card-surface);
+  border-radius: 50%;
+  padding: 1px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+.frame-req-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--gold-ochre);
+  background: var(--gold-soft);
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+/* 6 САМУРАЙСКИХ РАМОК ДЛЯ АВАТАРКИ */
+.avatar-circle.frame-jade_bamboo {
+  border: 2.5px solid #1f7a4c;
+  box-shadow:
+    0 0 0 2px #bbf7d0,
+    0 2px 8px rgba(31, 122, 76, 0.35);
+}
+
+.avatar-circle.frame-imperial_gold {
+  border: 2.5px solid #d97706;
+  box-shadow:
+    0 0 0 2px #fde047,
+    0 0 12px rgba(234, 179, 8, 0.55);
+}
+
+.avatar-circle.frame-eight_paths {
+  border: 2.5px solid #7c3aed;
+  box-shadow:
+    0 0 0 2px #ddd6fe,
+    0 0 12px rgba(124, 58, 237, 0.45);
+}
+
+.avatar-circle.frame-shogun_crimson {
+  border: 2.5px solid #c63026;
+  box-shadow:
+    0 0 0 2px #fecaca,
+    0 0 12px rgba(198, 48, 38, 0.55);
+}
+
+.avatar-circle.frame-azure_conqueror {
+  border: 2.5px solid #2374ab;
+  box-shadow:
+    0 0 0 2px #bae6fd,
+    0 0 12px rgba(35, 116, 171, 0.5);
+}
+
+.avatar-circle.frame-forged_flame {
+  border: 2.5px solid #ea580c;
+  box-shadow:
+    0 0 0 2px #fde047,
+    0 0 14px rgba(234, 88, 12, 0.65);
+}
+.ach-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ach-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 92px;
+  background: var(--card-surface);
+  border: 1px solid var(--border-ink);
+  border-radius: 16px;
+  padding: 11px;
+  opacity: 0.72;
+}
+
+.ach-card.unlocked {
+  opacity: 1;
+  border-color: var(--crimson-border);
+  box-shadow: var(--shadow-card);
+}
+
+.ach-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 68px;
+}
+
+.ach-action {
+  width: 68px;
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.equip-btn {
+  width: 100%;
+  text-align: center;
+  background: var(--crimson-soft);
+  border: 1px solid var(--crimson-border);
+  color: var(--crimson);
+  padding: 6px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.frame-preview-wrap {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.frame-preview-avatar {
+  width: 44px;
+  height: 44px;
+  cursor: default;
+}
+
+.frame-req-tag {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--gold-ochre);
+  background: var(--gold-soft);
+  padding: 2px 7px;
+  border-radius: 6px;
+  align-self: flex-start;
 }

@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="style.css?v=9" />
+    <link rel="stylesheet" href="style.css?v=10" />
   </head>
   <body>
     <div
@@ -26,7 +26,7 @@
       >
         <div class="toast-icon">{{ toastAchievement.icon }}</div>
         <div>
-          <div class="toast-label">ПЕЧАТЬ СЛАВЫ ОТКРЫТА</div>
+          <div class="toast-label">ПЕЧАТЬ И РАМКА ОТКРЫТЫ</div>
           <div class="toast-title">{{ toastAchievement.title }}</div>
         </div>
       </div>
@@ -34,7 +34,11 @@
       <!-- ВЕРХНЯЯ ПАНЕЛЬ ПРОФИЛЯ (HUD) -->
       <header class="top-bar" v-if="isMainNavScreen">
         <div class="profile-card">
-          <div class="avatar-circle" @click="openNickModal">
+          <div
+            class="avatar-circle"
+            :class="equippedFrame ? 'frame-' + equippedFrame.id : ''"
+            @click="openNickModal"
+          >
             <img
               v-if="tgAvatarUrl"
               :src="tgAvatarUrl"
@@ -356,16 +360,37 @@
         </div>
       </section>
 
-      <!-- ВКЛАДКА 3: ДОСТИЖЕНИЯ -->
+      <!-- ВКЛАДКА 3: ДОСТИЖЕНИЯ (ГЕРБЫ И РАМКИ) -->
       <section class="achievements-screen" v-if="screen === 'achievements'">
         <div class="ach-header-card">
           <h3>🏅 Зал Славы Ронина</h3>
           <p class="sub-text">
             Открыто: {{ unlockedCount }} из {{ achievementsList.length }}
           </p>
+
+          <!-- ПЕРЕКЛЮЧАТЕЛЬ: ГЕРБ / РАМКА -->
+          <div class="hof-tabs">
+            <button
+              type="button"
+              class="hof-tab-btn"
+              :class="{ active: hallOfFameTab === 'crests' }"
+              @click="hallOfFameTab = 'crests'"
+            >
+              印 Герб
+            </button>
+            <button
+              type="button"
+              class="hof-tab-btn"
+              :class="{ active: hallOfFameTab === 'frames' }"
+              @click="hallOfFameTab = 'frames'"
+            >
+              🖼️ Рамка
+            </button>
+          </div>
         </div>
 
-        <div class="ach-list">
+        <!-- ПОДВКЛАДКА 1: ГЕРБЫ (ДОСТИЖЕНИЯ) -->
+        <div class="ach-list" v-if="hallOfFameTab === 'crests'">
           <div
             v-for="ach in achievementsList"
             :key="ach.id"
@@ -399,6 +424,49 @@
                   >Надето ✓</span
                 >
                 <span v-else>В герб</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ПОДВКЛАДКА 2: РАМКИ ДЛЯ АВАТАРКИ -->
+        <div class="ach-list" v-else>
+          <div
+            v-for="fr in avatarFramesList"
+            :key="fr.id"
+            class="ach-card"
+            :class="{ unlocked: fr.unlocked }"
+          >
+            <div class="frame-preview-wrap">
+              <div
+                class="avatar-circle frame-preview-avatar"
+                :class="'frame-' + fr.id"
+              >
+                <img
+                  v-if="tgAvatarUrl"
+                  :src="tgAvatarUrl"
+                  alt="Avatar"
+                  class="tg-avatar-img"
+                />
+                <span v-else class="samurai-avatar-fallback">🥷</span>
+              </div>
+              <span class="frame-lock-badge" v-if="!fr.unlocked">🔒</span>
+            </div>
+
+            <div class="ach-body">
+              <div class="ach-title">{{ fr.title }}</div>
+              <div class="ach-desc">{{ fr.desc }}</div>
+              <div class="frame-req-tag">Достижение: {{ fr.reqTitle }}</div>
+            </div>
+
+            <div class="ach-action" v-if="fr.unlocked">
+              <button
+                class="equip-btn"
+                :class="{ equipped: user.equipped_frame === fr.id }"
+                @click="toggleEquipFrame(fr.id)"
+              >
+                <span v-if="user.equipped_frame === fr.id">Надето ✓</span>
+                <span v-else>Надеть</span>
               </button>
             </div>
           </div>
@@ -506,7 +574,7 @@
       >
         <!-- ФОНОВЫЙ СЛОЙ КАРТЫ СВИТКА -->
         <img
-          src="./battle-bg.jpg?v=9"
+          src="./battle-bg.jpg?v=10"
           alt=""
           class="battle-bg-img"
           onerror="this.style.display = 'none'"
@@ -706,45 +774,43 @@
           </div>
         </div>
 
-        <!-- НИЖНЯЯ ЗОНА: ПРОФИЛЬ ИГРОКА И КНОПКИ В ОДНУ СТРОКУ -->
+        <!-- НИЖНЯЯ ЗОНА: КНОПКИ В 1 СТОЛБЕЦ СЛЕВА + ПРОФИЛЬ ИГРОКА СПРАВА -->
         <div class="battle-bottom-zone">
-          <div class="self-side-column">
-            <div class="combatant-card self-card">
-              <div class="combatant-head">
-                <span class="clan-dot blue-dot"></span>
-                <span class="combatant-name">{{ user.display_name }}</span>
-              </div>
-              <div class="combatant-stats">
-                Ур. {{ user.level }} • 🏆 {{ user.rating }}
-              </div>
-              <div class="castle-hp-row">
-                <span
-                  v-for="n in 3"
-                  :key="n"
-                  class="hp-orb"
-                  :class="n <= myCastleHp ? 'alive-blue' : 'broken'"
-                  >{{ n <= myCastleHp ? '🏯' : '💥' }}</span
-                >
-              </div>
-            </div>
+          <div class="battle-control-actions">
+            <button
+              type="button"
+              class="ctrl-btn draw-btn"
+              :disabled="pvp.drawOfferedByMe || hasIncomingDrawOffer"
+              @click="offerDraw"
+            >
+              <span v-if="pvp.drawOfferedByMe">🤝 Ждём</span>
+              <span v-else>🤝 Ничья</span>
+            </button>
+            <button
+              type="button"
+              class="ctrl-btn surrender-btn"
+              @click="surrenderMatch"
+            >
+              🏳️ Сдаться
+            </button>
+          </div>
 
-            <div class="battle-control-actions">
-              <button
-                type="button"
-                class="ctrl-btn draw-btn"
-                :disabled="pvp.drawOfferedByMe || hasIncomingDrawOffer"
-                @click="offerDraw"
+          <div class="combatant-card self-card">
+            <div class="combatant-head">
+              <span class="clan-dot blue-dot"></span>
+              <span class="combatant-name">{{ user.display_name }}</span>
+            </div>
+            <div class="combatant-stats">
+              Ур. {{ user.level }} • 🏆 {{ user.rating }}
+            </div>
+            <div class="castle-hp-row">
+              <span
+                v-for="n in 3"
+                :key="n"
+                class="hp-orb"
+                :class="n <= myCastleHp ? 'alive-blue' : 'broken'"
+                >{{ n <= myCastleHp ? '🏯' : '💥' }}</span
               >
-                <span v-if="pvp.drawOfferedByMe">🤝 Ждём</span>
-                <span v-else>🤝 Ничья</span>
-              </button>
-              <button
-                type="button"
-                class="ctrl-btn surrender-btn"
-                @click="surrenderMatch"
-              >
-                🏳️ Сдаться
-              </button>
             </div>
           </div>
         </div>
@@ -900,7 +966,7 @@
       </section>
     </div>
 
-    <script src="config.js?v=9"></script>
-    <script src="game.js?v=9"></script>
+    <script src="config.js?v=10"></script>
+    <script src="game.js?v=10"></script>
   </body>
 </html>
