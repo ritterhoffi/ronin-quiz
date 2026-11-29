@@ -1,0 +1,1977 @@
+const { createApp } = Vue;
+
+const APP_CONFIG = window.APP_CONFIG || {};
+const SUPABASE_URL = APP_CONFIG.SUPABASE_URL || "";
+const SUPABASE_ANON_KEY = APP_CONFIG.SUPABASE_ANON_KEY || "";
+const BOT_USERNAME = APP_CONFIG.BOT_USERNAME || "RoninQuizBot";
+
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  console.error("Не найден config.js с настройками Supabase!");
+}
+
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// Симметричная сотовая сетка 2-3-2 для PvP-карты
+const BOARD_GRAPH = {
+  castle_1: [1, 2],
+  1: ["castle_1", 2, 3, 4],
+  2: ["castle_1", 1, 4, 5],
+  3: [1, 4, 6],
+  4: [1, 2, 3, 5, 6, 7],
+  5: [2, 4, 7],
+  6: [3, 4, 7, "castle_2"],
+  7: [4, 5, 6, "castle_2"],
+  castle_2: [6, 7],
+};
+
+const SUBTOPICS_BY_CATEGORY = {
+  math: [
+    "Арифметика и числа",
+    "Алгебра",
+    "Геометрия",
+    "Логика и комбинаторика",
+    "Теория вероятностей",
+  ],
+  philosophy: [
+    "Античная мудрость",
+    "Этика и мораль",
+    "Логика и познание",
+    "Восточная философия",
+    "Философия Нового времени",
+  ],
+  history: [
+    "Древний мир",
+    "Средневековье",
+    "Эпоха Сёгуната",
+    "Новое время",
+    "Новейшая история",
+  ],
+  physics: [
+    "Механика",
+    "Термодинамика",
+    "Электричество и магнетизм",
+    "Оптика и волны",
+    "Астрофизика и кванты",
+  ],
+  psychology: [
+    "Память и внимание",
+    "Эмоции и мотивация",
+    "Когнитивные искажения",
+    "Социальная психология",
+    "Психология личности",
+  ],
+};
+
+createApp({
+  data() {
+    return {
+      screen: "hub", // 'hub', 'building_detail', 'solo', 'solo_result', 'pvp_lobby', 'achievements', 'pvp_battle', 'pvp_result'
+      tgAvatarUrl: null,
+      showNickModal: false,
+      nickInput: "",
+      showCrestPicker: false,
+      hasUnseenAchievement: false,
+      toastAchievement: null,
+      user: {
+        telegram_id: 999999,
+        display_name: "Ронин",
+        level: 1,
+        xp: 0,
+        rating: 1000,
+        equipped_achievement: null,
+      },
+      stats: {
+        soloCorrectTotal: 0,
+        towersCompleted: 0,
+        pvpWins: 0,
+        maxCellsCaptured: 0,
+      },
+      recentOpponents: [],
+      buildings: [
+        {
+          id: "math",
+          name: "Математика",
+          icon: "🔭",
+          shortDesc: "Числа, логика и вероятности",
+          desc: "Точные науки, законы чисел, геометрия и комбинаторные задачи",
+        },
+        {
+          id: "philosophy",
+          name: "Философия",
+          icon: "⛩️",
+          shortDesc: "Мудрость, этика и познание",
+          desc: "Античные школы, восточные учения и поиск фундаментальных истин",
+        },
+        {
+          id: "history",
+          name: "История",
+          icon: "📜",
+          shortDesc: "Эпохи, династии и события",
+          desc: "От древних цивилизаций и самурайской Японии до новейшего времени",
+        },
+        {
+          id: "physics",
+          name: "Физика",
+          icon: "⚙️",
+          shortDesc: "Силы, энергия и космос",
+          desc: "Законы механики, электричество, оптика и квантовый мир",
+        },
+        {
+          id: "psychology",
+          name: "Психология",
+          icon: "🦊",
+          shortDesc: "Разум, память, эмоции и поведение",
+          desc: "Когнитивные искажения, нейропсихология и тайны человеческого мышления",
+        },
+      ],
+      activeBuilding: null,
+      activeBuildingSubtopics: [],
+      solo: {
+        subtopicName: "",
+        questions: [],
+        floor: 1,
+        hearts: 3,
+        answered: false,
+        selectedOption: null,
+        numberInput: "",
+        isCorrect: false,
+        completedFloors: 0,
+        earnedXp: 0,
+      },
+      pvp: {
+        mode: "random",
+        selectedCategories: [
+          "math",
+          "philosophy",
+          "history",
+          "physics",
+          "psychology",
+        ],
+        joinCodeInput: "",
+        waitingRoom: false,
+        match: null,
+        channel: null,
+        p1Name: "Синий клан",
+        p1Level: 1,
+        p1Rating: 1000,
+        p2Name: "Алый клан",
+        p2Level: 1,
+        p2Rating: 1000,
+        phase: "select",
+        timer: 20,
+        timerInterval: null,
+        safetyTimeout: null,
+        myChoice: null,
+        highlightedTarget: null,
+        announceTitle: "",
+        announceSubtitle: "",
+        bannerAlertClass: "",
+        activeQuestion: null,
+        currentDuelTitle: "",
+        isSpectator: false,
+        spectatorSeenAnswer: null,
+        questionStartTime: 0,
+        myAnswer: null,
+        myAnswerTime: 0,
+        myNumberInput: "",
+        revealStatusText: "",
+        castleRevealData: null,
+        roundSummaryText: "",
+        castleHitAnim: false,
+        drawOfferedByMe: false,
+        iWon: false,
+        isDraw: false,
+        finishReasonText: "",
+        isProcessingRound: false,
+        finishHandled: false,
+      },
+    };
+  },
+  computed: {
+    isMainNavScreen() {
+      return ["hub", "pvp_lobby", "achievements"].includes(this.screen);
+    },
+    nextLevelXp() {
+      return Math.round(100 * Math.pow(this.user.level, 1.5));
+    },
+    xpPercent() {
+      return Math.min(100, Math.round((this.user.xp / this.nextLevelXp) * 100));
+    },
+    achievementsList() {
+      const distinctCatsVisited = this.buildings.filter((b) => {
+        const seen = JSON.parse(
+          localStorage.getItem(
+            `seen_questions_${this.user.telegram_id}_${b.id}`,
+          ) || "[]",
+        );
+        return seen.length > 0;
+      }).length;
+
+      return [
+        {
+          id: "first_step",
+          icon: "🎋",
+          title: "Первый шаг ученика",
+          desc: "Дайте 1 правильный ответ в любой теме",
+          current: this.stats.soloCorrectTotal,
+          target: 1,
+          unlocked: this.stats.soloCorrectTotal >= 1,
+        },
+        {
+          id: "tower_master",
+          icon: "🏔️",
+          title: "Покоритель вершины",
+          desc: "Пройдите подтему из 10 вопросов без потери всех жизней",
+          current: this.stats.towersCompleted,
+          target: 1,
+          unlocked: this.stats.towersCompleted >= 1,
+        },
+        {
+          id: "polymath",
+          icon: "📜",
+          title: "Мудрец пяти путей",
+          desc: "Изучите хотя бы по 1 вопросу во всех 5 дисциплинах",
+          current: distinctCatsVisited,
+          target: 5,
+          unlocked: distinctCatsVisited >= 5,
+        },
+        {
+          id: "first_duel_win",
+          icon: "⚔️",
+          title: "Клинок Сёгуна",
+          desc: "Одержите первую победу в PvP-дуэли",
+          current: this.stats.pvpWins,
+          target: 1,
+          unlocked: this.stats.pvpWins >= 1,
+        },
+        {
+          id: "conqueror",
+          icon: "🚩",
+          title: "Завоеватель земель",
+          desc: "Удерживайте 5 или более территорий в одном бою",
+          current: this.stats.maxCellsCaptured,
+          target: 5,
+          unlocked: this.stats.maxCellsCaptured >= 5,
+        },
+        {
+          id: "architect",
+          icon: "🔥",
+          title: "Мастер закалки",
+          desc: "Достигните 5-го уровня в испытаниях и дуэлях",
+          current: this.user.level,
+          target: 5,
+          unlocked: this.user.level >= 5,
+        },
+      ];
+    },
+    unlockedAchievements() {
+      return this.achievementsList.filter((a) => a.unlocked);
+    },
+    unlockedCount() {
+      return this.unlockedAchievements.length;
+    },
+    equippedAchievement() {
+      if (!this.user.equipped_achievement) return null;
+      return (
+        this.unlockedAchievements.find(
+          (a) => a.id === this.user.equipped_achievement,
+        ) || null
+      );
+    },
+    currentQuestion() {
+      return this.solo.questions[this.solo.floor - 1] || null;
+    },
+    myPlayerNum() {
+      if (!this.pvp.match) return 1;
+      return Number(this.pvp.match.player1_id) === Number(this.user.telegram_id)
+        ? 1
+        : 2;
+    },
+    enemyPlayerNum() {
+      return this.myPlayerNum === 1 ? 2 : 1;
+    },
+    myCastleHp() {
+      if (!this.pvp.match) return 3;
+      return this.myPlayerNum === 1
+        ? this.pvp.match.player1_hp
+        : this.pvp.match.player2_hp;
+    },
+    enemyCastleHp() {
+      if (!this.pvp.match) return 3;
+      return this.enemyPlayerNum === 1
+        ? this.pvp.match.player1_hp
+        : this.pvp.match.player2_hp;
+    },
+    enemyDisplayName() {
+      return this.enemyPlayerNum === 1 ? this.pvp.p1Name : this.pvp.p2Name;
+    },
+    enemyLevel() {
+      return this.enemyPlayerNum === 1 ? this.pvp.p1Level : this.pvp.p2Level;
+    },
+    enemyRating() {
+      return this.enemyPlayerNum === 1 ? this.pvp.p1Rating : this.pvp.p2Rating;
+    },
+    myCastleKey() {
+      return this.myPlayerNum === 1 ? "castle_1" : "castle_2";
+    },
+    enemyCastleKey() {
+      return this.enemyPlayerNum === 1 ? "castle_1" : "castle_2";
+    },
+    orientedBoardRows() {
+      if (this.myPlayerNum === 1) {
+        return [
+          [6, 7],
+          [3, 4, 5],
+          [1, 2],
+        ];
+      }
+      return [
+        [1, 2],
+        [5, 4, 3],
+        [7, 6],
+      ];
+    },
+    isMyTurnToAttack() {
+      return (
+        Number(this.pvp.match?.attacker_id) === Number(this.user.telegram_id)
+      );
+    },
+    isTotalWarActive() {
+      if (!this.pvp.match) return false;
+      if (this.pvp.match.is_total_war) return true;
+      return (this.pvp.match.board_state || []).every((c) => c.owner !== 0);
+    },
+    isMyTurnToPick() {
+      if (!this.pvp.match || this.pvp.phase !== "select") return false;
+      const round = this.pvp.match.current_round || {};
+      const totalWar = this.isTotalWarActive;
+
+      if (totalWar) return this.isMyTurnToAttack;
+
+      const step = round.turn_step || "attacker_pick";
+      return step === "attacker_pick"
+        ? this.isMyTurnToAttack
+        : !this.isMyTurnToAttack;
+    },
+    availableTargets() {
+      if (!this.isMyTurnToPick) return [];
+
+      const board = this.pvp.match.board_state;
+      const myNum = this.myPlayerNum;
+      const enemyNum = this.enemyPlayerNum;
+
+      const myNodes = [myNum === 1 ? "castle_1" : "castle_2"];
+      board.forEach((c) => {
+        if (c.owner === myNum) myNodes.push(c.id);
+      });
+
+      const neighbors = new Set();
+      myNodes.forEach((node) => {
+        (BOARD_GRAPH[node] || []).forEach((n) => neighbors.add(n));
+      });
+
+      const targets = [];
+      neighbors.forEach((target) => {
+        if (target === "castle_1" || target === "castle_2") {
+          const targetCastleOwner = target === "castle_1" ? 1 : 2;
+          if (targetCastleOwner === enemyNum && this.isMyTurnToAttack) {
+            targets.push(target);
+          }
+        } else {
+          const cell = board.find((c) => c.id === target);
+          if (!cell) return;
+          if (this.isMyTurnToAttack) {
+            if (cell.owner !== myNum) targets.push(target);
+          } else {
+            if (cell.owner === 0) targets.push(target);
+          }
+        }
+      });
+
+      return targets;
+    },
+    canAttackEnemyCastle() {
+      return (
+        !this.pvp.myChoice &&
+        this.availableTargets.includes(this.enemyCastleKey)
+      );
+    },
+    hasIncomingDrawOffer() {
+      const offerBy = this.pvp.match?.current_round?.draw_offer_by;
+      return offerBy && Number(offerBy) !== Number(this.user.telegram_id);
+    },
+  },
+  async mounted() {
+    await this.initTelegramAndUser();
+    this.loadLocalProgress();
+
+    // Поддержка прямых инвайт-ссылок (?tgWebAppStartParam=join_1234 или #tgWebAppData)
+    const urlParams = new URLSearchParams(window.location.search);
+    const startParam =
+      window.Telegram?.WebApp?.initDataUnsafe?.start_param ||
+      urlParams.get("tgWebAppStartParam") ||
+      urlParams.get("startapp");
+
+    if (startParam && startParam.startsWith("join_")) {
+      const code = startParam.replace("join_", "").trim();
+      if (code.length === 4) {
+        this.screen = "pvp_lobby";
+        this.pvp.joinCodeInput = code;
+        await this.joinPvpRoom();
+      }
+    }
+  },
+  methods: {
+    getCategoryName(catId) {
+      const found = this.buildings.find((b) => b.id === catId);
+      return found ? found.name : catId;
+    },
+
+    switchMainTab(tab) {
+      if (tab === "achievements") this.hasUnseenAchievement = false;
+      if (tab === "pvp_lobby") {
+        this.pvp.waitingRoom = false;
+        this.pvp.finishHandled = false;
+      }
+      this.screen = tab;
+    },
+
+    loadLocalProgress() {
+      const uid = this.user.telegram_id;
+      const savedStats = JSON.parse(
+        localStorage.getItem(`stats_${uid}`) || "null",
+      );
+      if (savedStats) this.stats = { ...this.stats, ...savedStats };
+
+      const savedOpponents = JSON.parse(
+        localStorage.getItem(`opponents_${uid}`) || "[]",
+      );
+      this.recentOpponents = savedOpponents;
+
+      const equipped = localStorage.getItem(`equipped_ach_${uid}`);
+      if (equipped) this.user.equipped_achievement = equipped;
+    },
+
+    saveStatsAndCheckAchievements() {
+      const uid = this.user.telegram_id;
+      const prevUnlocked = new Set(
+        JSON.parse(localStorage.getItem(`unlocked_achs_${uid}`) || "[]"),
+      );
+
+      localStorage.setItem(`stats_${uid}`, JSON.stringify(this.stats));
+
+      const nowUnlocked = this.unlockedAchievements;
+      for (const ach of nowUnlocked) {
+        if (!prevUnlocked.has(ach.id)) {
+          prevUnlocked.add(ach.id);
+          this.hasUnseenAchievement = true;
+          this.toastAchievement = ach;
+          if (!this.user.equipped_achievement) {
+            this.equipAchievement(ach.id);
+          }
+          setTimeout(() => {
+            if (this.toastAchievement?.id === ach.id)
+              this.toastAchievement = null;
+          }, 4000);
+        }
+      }
+      localStorage.setItem(
+        `unlocked_achs_${uid}`,
+        JSON.stringify([...prevUnlocked]),
+      );
+    },
+
+    equipAchievement(achId) {
+      this.user.equipped_achievement = achId;
+      localStorage.setItem(`equipped_ach_${this.user.telegram_id}`, achId);
+    },
+
+    saveRecentOpponent(id, name) {
+      if (!id || Number(id) === Number(this.user.telegram_id)) return;
+      const uid = this.user.telegram_id;
+      const list = this.recentOpponents.filter(
+        (o) => Number(o.id) !== Number(id),
+      );
+      list.unshift({ id, name });
+      this.recentOpponents = list.slice(0, 5);
+      localStorage.setItem(
+        `opponents_${uid}`,
+        JSON.stringify(this.recentOpponents),
+      );
+    },
+
+    openNickModal() {
+      this.nickInput = this.user.display_name;
+      this.showNickModal = true;
+    },
+
+    async saveNickname() {
+      const clean = this.nickInput.trim();
+      if (clean.length < 2) {
+        alert("Имя должно содержать минимум 2 символа");
+        return;
+      }
+      this.user.display_name = clean;
+      this.showNickModal = false;
+      await supabaseClient
+        .from("users")
+        .update({ display_name: clean })
+        .eq("telegram_id", this.user.telegram_id);
+    },
+
+    async initTelegramAndUser() {
+      const tg = window.Telegram?.WebApp;
+      let tgUser = null;
+
+      if (tg) {
+        tg.ready();
+        tg.expand();
+        if (tg.disableVerticalSwipes) {
+          tg.disableVerticalSwipes();
+        }
+        tgUser = tg.initDataUnsafe?.user;
+        if (tgUser?.photo_url) {
+          this.tgAvatarUrl = tgUser.photo_url;
+        }
+      }
+
+      let guestId = sessionStorage.getItem("guest_tg_id");
+      if (!guestId) {
+        guestId = Math.floor(100000 + Math.random() * 899999);
+        sessionStorage.setItem("guest_tg_id", guestId);
+      }
+
+      const userId = tgUser?.id || Number(guestId);
+      const defaultName =
+        tgUser?.first_name || `Ронин #${String(userId).slice(-3)}`;
+      const username = tgUser?.username || `ronin_${userId}`;
+
+      const { data: existingUser } = await supabaseClient
+        .from("users")
+        .select("*")
+        .eq("telegram_id", userId)
+        .single();
+
+      if (existingUser) {
+        this.user = { ...this.user, ...existingUser };
+      } else {
+        const newUser = {
+          telegram_id: userId,
+          username: username,
+          display_name: defaultName,
+          level: 1,
+          xp: 0,
+          rating: 1000,
+        };
+        const { data: created } = await supabaseClient
+          .from("users")
+          .insert([newUser])
+          .select()
+          .single();
+        if (created) this.user = { ...this.user, ...created };
+      }
+    },
+
+    // ================= ТЕМЫ И СОТЫ ПОДТЕМ =================
+    getBuildingProgressText(catId) {
+      const seen = JSON.parse(
+        localStorage.getItem(
+          `seen_questions_${this.user.telegram_id}_${catId}`,
+        ) || "[]",
+      );
+      return `Изучено: ${seen.length}`;
+    },
+
+    getBuildingProgressPercent(catId) {
+      const seen = JSON.parse(
+        localStorage.getItem(
+          `seen_questions_${this.user.telegram_id}_${catId}`,
+        ) || "[]",
+      );
+      const targetPool = 50;
+      return Math.min(100, Math.round((seen.length / targetPool) * 100));
+    },
+
+    async openBuildingScreen(building) {
+      this.activeBuilding = building;
+      const subNames = SUBTOPICS_BY_CATEGORY[building.id] || ["Общий курс"];
+      const seenIds = JSON.parse(
+        localStorage.getItem(
+          `seen_questions_${this.user.telegram_id}_${building.id}`,
+        ) || "[]",
+      );
+
+      const { data } = await supabaseClient
+        .from("questions")
+        .select("id, subtopic")
+        .eq("category", building.id);
+
+      const allQ = data || [];
+      this.activeBuildingSubtopics = subNames.map((name) => {
+        const matching = allQ.filter((q) => q.subtopic === name);
+        const done = matching.filter((q) => seenIds.includes(q.id)).length;
+        return {
+          name,
+          done,
+          total: matching.length || 10,
+        };
+      });
+
+      this.screen = "building_detail";
+    },
+
+    async startSoloSubtopic(subObj) {
+      const building = this.activeBuilding;
+      let { data, error } = await supabaseClient
+        .from("questions")
+        .select("*")
+        .eq("category", building.id)
+        .eq("subtopic", subObj.name);
+
+      if (!data || data.length < 10) {
+        const fallback = await supabaseClient
+          .from("questions")
+          .select("*")
+          .eq("category", building.id);
+        data = fallback.data || [];
+      }
+
+      if (error || !data || data.length === 0) {
+        alert("Вопросы для этой соты скоро появятся!");
+        return;
+      }
+
+      const storageKey = `seen_questions_${this.user.telegram_id}_${building.id}`;
+      const seenIds = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      let available = data.filter((q) => !seenIds.includes(q.id));
+
+      if (available.length < 10) {
+        available = data;
+      }
+
+      const shuffle = (arr) => [...arr].sort(() => 0.5 - Math.random());
+
+      const lvl1 = shuffle(available.filter((q) => q.difficulty === 1));
+      const lvl2 = shuffle(available.filter((q) => q.difficulty === 2));
+      const lvl3 = shuffle(available.filter((q) => q.difficulty >= 3));
+
+      let selected = [
+        ...lvl1.slice(0, 3),
+        ...lvl2.slice(0, 4),
+        ...lvl3.slice(0, 3),
+      ];
+
+      if (selected.length < 10) {
+        const pickedIds = new Set(selected.map((q) => q.id));
+        const rest = shuffle(available.filter((q) => !pickedIds.has(q.id)));
+        selected = [...selected, ...rest].slice(0, 10);
+      }
+
+      selected.sort((a, b) => (a.difficulty || 1) - (b.difficulty || 1));
+
+      this.solo = {
+        subtopicName: subObj.name,
+        questions: selected,
+        floor: 1,
+        hearts: 3,
+        answered: false,
+        selectedOption: null,
+        numberInput: "",
+        isCorrect: false,
+        completedFloors: 0,
+        earnedXp: 0,
+      };
+      this.screen = "solo";
+    },
+
+    async submitChoiceAnswer(option) {
+      this.solo.answered = true;
+      this.solo.selectedOption = option;
+      const correct = option === this.currentQuestion.correct_answer;
+      await this.handleAnswerOutcome(correct);
+    },
+
+    async submitNumberAnswer() {
+      this.solo.answered = true;
+      const userNum = String(this.solo.numberInput).trim();
+      const correct =
+        userNum === String(this.currentQuestion.correct_answer).trim();
+      await this.handleAnswerOutcome(correct);
+    },
+
+    async handleAnswerOutcome(isCorrect) {
+      this.solo.isCorrect = isCorrect;
+      const storageKey = `seen_questions_${this.user.telegram_id}_${this.activeBuilding.id}`;
+      const seenIds = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      if (!seenIds.includes(this.currentQuestion.id)) {
+        seenIds.push(this.currentQuestion.id);
+        localStorage.setItem(storageKey, JSON.stringify(seenIds));
+      }
+
+      if (isCorrect) {
+        this.solo.completedFloors++;
+        this.solo.earnedXp += 10;
+        this.stats.soloCorrectTotal++;
+        await this.awardXp(10);
+      } else {
+        this.solo.hearts--;
+      }
+
+      this.saveStatsAndCheckAchievements();
+    },
+
+    getOptionClass(opt) {
+      if (!this.solo.answered) return "";
+      if (opt === this.currentQuestion.correct_answer) return "correct";
+      if (opt === this.solo.selectedOption) return "wrong";
+      return "";
+    },
+
+    async nextSoloStep() {
+      if (
+        this.solo.hearts === 0 ||
+        this.solo.floor >= this.solo.questions.length
+      ) {
+        if (this.solo.hearts > 0) {
+          this.solo.earnedXp += 40;
+          this.stats.towersCompleted++;
+          await this.awardXp(40);
+          this.saveStatsAndCheckAchievements();
+        }
+        await this.openBuildingScreen(this.activeBuilding);
+        this.screen = "solo_result";
+      } else {
+        this.solo.floor++;
+        this.solo.answered = false;
+        this.solo.selectedOption = null;
+        this.solo.numberInput = "";
+      }
+    },
+
+    async awardXp(amount, ratingDelta = 0) {
+      let newXp = this.user.xp + amount;
+      let newLevel = this.user.level;
+      let newRating = Math.max(0, this.user.rating + ratingDelta);
+
+      while (newXp >= Math.round(100 * Math.pow(newLevel, 1.5))) {
+        newXp -= Math.round(100 * Math.pow(newLevel, 1.5));
+        newLevel++;
+      }
+
+      this.user.xp = newXp;
+      this.user.level = newLevel;
+      this.user.rating = newRating;
+
+      await supabaseClient
+        .from("users")
+        .update({ xp: newXp, level: newLevel, rating: newRating })
+        .eq("telegram_id", this.user.telegram_id);
+
+      this.saveStatsAndCheckAchievements();
+    },
+
+    // ================= PvP ДУЭЛИ И ИНВАЙТ-ССЫЛКИ В ТГ =================
+    getInviteDeepLink() {
+      const code = this.pvp.match?.room_code;
+      return `https://t.me/${BOT_USERNAME}?startapp=join_${code}`;
+    },
+
+    inviteTelegramFriend() {
+      const code = this.pvp.match?.room_code;
+      if (!code) return;
+      const inviteLink = this.getInviteDeepLink();
+      const text = encodeURIComponent(
+        `⚔️ Вызываю тебя на дуэль в RoninQuiz! Код комнаты: ${code}`,
+      );
+      const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(inviteLink)}&text=${text}`;
+
+      if (window.Telegram?.WebApp?.openTelegramLink) {
+        window.Telegram.WebApp.openTelegramLink(shareUrl);
+      } else {
+        window.open(shareUrl, "_blank");
+      }
+    },
+
+    copyInviteLink() {
+      const inviteLink = this.getInviteDeepLink();
+      navigator.clipboard?.writeText(inviteLink);
+      alert(`Ссылка-приглашение скопирована:\n${inviteLink}`);
+    },
+
+    async createPvpRoom() {
+      const categories =
+        this.pvp.mode === "random"
+          ? ["math", "philosophy", "history", "physics", "psychology"]
+          : this.pvp.selectedCategories;
+
+      if (categories.length === 0) {
+        alert("Выберите хотя бы одну тему!");
+        return;
+      }
+
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      const initialBoard = [1, 2, 3, 4, 5, 6, 7].map((id) => ({
+        id,
+        owner: 0,
+      }));
+
+      const { data: match, error } = await supabaseClient
+        .from("matches")
+        .insert([
+          {
+            room_code: code,
+            status: "waiting",
+            allowed_categories: categories,
+            player1_id: this.user.telegram_id,
+            attacker_id: this.user.telegram_id,
+            is_total_war: false,
+            board_state: initialBoard,
+            current_round: {
+              phase: "select",
+              turn_step: "attacker_pick",
+              p1_choice: null,
+              p2_choice: null,
+              used_question_ids: [],
+            },
+          },
+        ])
+        .select()
+        .single();
+
+      if (error) {
+        alert("Ошибка создания комнаты: " + error.message);
+        return;
+      }
+
+      this.pvp.match = match;
+      this.pvp.p1Name = this.user.display_name;
+      this.pvp.p1Level = this.user.level;
+      this.pvp.p1Rating = this.user.rating;
+      this.pvp.waitingRoom = true;
+      this.subscribeToMatch(match.id);
+    },
+
+    async cancelPvpRoom() {
+      if (this.pvp.channel) supabaseClient.removeChannel(this.pvp.channel);
+      this.pvp.waitingRoom = false;
+      this.pvp.match = null;
+    },
+
+    async joinPvpRoom() {
+      const code = this.pvp.joinCodeInput.trim();
+      if (code.length !== 4) {
+        alert("Введите 4-значный код комнаты");
+        return;
+      }
+
+      const { data: match, error } = await supabaseClient
+        .from("matches")
+        .select("*")
+        .eq("room_code", code)
+        .eq("status", "waiting")
+        .single();
+
+      if (error || !match) {
+        alert("Комната не найдена или игра уже началась.");
+        return;
+      }
+
+      if (Number(match.player1_id) === Number(this.user.telegram_id)) {
+        alert(
+          "Нельзя зайти в свою же комнату с того же аккаунта! Откройте вкладку Инкогнито или отправьте ссылку другу.",
+        );
+        return;
+      }
+
+      const { data: p1Data } = await supabaseClient
+        .from("users")
+        .select("display_name, level, rating")
+        .eq("telegram_id", match.player1_id)
+        .single();
+      if (p1Data) {
+        this.pvp.p1Name = p1Data.display_name;
+        this.pvp.p1Level = p1Data.level;
+        this.pvp.p1Rating = p1Data.rating;
+        this.saveRecentOpponent(match.player1_id, p1Data.display_name);
+      }
+      this.pvp.p2Name = this.user.display_name;
+      this.pvp.p2Level = this.user.level;
+      this.pvp.p2Rating = this.user.rating;
+
+      const existingUsedIds = match.current_round?.used_question_ids || [];
+
+      const { data: updatedMatch } = await supabaseClient
+        .from("matches")
+        .update({
+          player2_id: this.user.telegram_id,
+          status: "active",
+          current_round: {
+            phase: "select",
+            turn_step: "attacker_pick",
+            p1_choice: null,
+            p2_choice: null,
+            used_question_ids: existingUsedIds,
+          },
+        })
+        .eq("id", match.id)
+        .select()
+        .single();
+
+      this.pvp.match = updatedMatch;
+      this.subscribeToMatch(updatedMatch.id);
+      this.enterBattleScreen();
+    },
+
+    subscribeToMatch(matchId) {
+      if (this.pvp.channel) supabaseClient.removeChannel(this.pvp.channel);
+
+      this.pvp.channel = supabaseClient
+        .channel(`match_${matchId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "matches",
+            filter: `id=eq.${matchId}`,
+          },
+          async (payload) => {
+            const newMatch = payload.new;
+            this.pvp.match = newMatch;
+
+            if (this.screen === "pvp_lobby" && newMatch.status === "active") {
+              const { data: p2Data } = await supabaseClient
+                .from("users")
+                .select("display_name, level, rating")
+                .eq("telegram_id", newMatch.player2_id)
+                .single();
+              if (p2Data) {
+                this.pvp.p2Name = p2Data.display_name;
+                this.pvp.p2Level = p2Data.level;
+                this.pvp.p2Rating = p2Data.rating;
+                this.saveRecentOpponent(
+                  newMatch.player2_id,
+                  p2Data.display_name,
+                );
+              }
+              this.enterBattleScreen();
+              return;
+            }
+
+            await this.handleMatchStateUpdate(newMatch);
+          },
+        )
+        .subscribe();
+    },
+
+    enterBattleScreen() {
+      this.pvp.finishHandled = false;
+      this.pvp.drawOfferedByMe = false;
+      this.screen = "pvp_battle";
+      this.startSelectPhase();
+    },
+
+    clearAllTimers() {
+      clearInterval(this.pvp.timerInterval);
+      clearTimeout(this.pvp.safetyTimeout);
+    },
+
+    startSelectPhase() {
+      this.clearAllTimers();
+      this.pvp.phase = "select";
+      this.pvp.isProcessingRound = false;
+      this.pvp.myChoice = null;
+      this.pvp.highlightedTarget = null;
+      this.pvp.bannerAlertClass = "";
+      this.pvp.myAnswer = null;
+      this.pvp.isSpectator = false;
+      this.pvp.spectatorSeenAnswer = null;
+      this.pvp.myNumberInput = "";
+      this.pvp.castleRevealData = null;
+      this.pvp.castleHitAnim = false;
+      this.pvp.timer = 20;
+
+      if (!this.isMyTurnToPick) {
+        this.pvp.myChoice = "waiting_attacker";
+      }
+
+      this.pvp.timerInterval = setInterval(() => {
+        if (this.pvp.timer > 1) {
+          this.pvp.timer--;
+        } else {
+          clearInterval(this.pvp.timerInterval);
+          if (
+            this.isMyTurnToPick &&
+            (!this.pvp.myChoice || this.pvp.myChoice === "waiting_attacker") &&
+            this.availableTargets.length > 0
+          ) {
+            const randomTarget =
+              this.availableTargets[
+                Math.floor(Math.random() * this.availableTargets.length)
+              ];
+            this.selectTarget(randomTarget);
+          }
+        }
+      }, 1000);
+    },
+
+    getCellOwner(cellId) {
+      const cell = this.pvp.match?.board_state?.find((c) => c.id === cellId);
+      return cell ? cell.owner : 0;
+    },
+
+    getCellClass(cellId) {
+      const owner = this.getCellOwner(cellId);
+      return {
+        "owner-1": owner === 1,
+        "owner-2": owner === 2,
+        available:
+          this.isMyTurnToPick &&
+          !this.pvp.myChoice &&
+          this.availableTargets.includes(cellId),
+        selected: this.pvp.myChoice === cellId,
+        "under-attack": this.pvp.highlightedTarget === cellId,
+      };
+    },
+
+    async selectTarget(target) {
+      if (this.pvp.phase !== "select" || !this.isMyTurnToPick) return;
+      if (this.pvp.myChoice && this.pvp.myChoice !== "waiting_attacker") return;
+      if (!this.availableTargets.includes(target)) return;
+
+      this.pvp.myChoice = target;
+
+      const { data: latest } = await supabaseClient
+        .from("matches")
+        .select("current_round")
+        .eq("id", this.pvp.match.id)
+        .single();
+
+      const round = {
+        ...(latest?.current_round || {
+          phase: "select",
+          turn_step: "attacker_pick",
+        }),
+      };
+      if (this.myPlayerNum === 1) round.p1_choice = target;
+      else round.p2_choice = target;
+
+      await supabaseClient
+        .from("matches")
+        .update({ current_round: round })
+        .eq("id", this.pvp.match.id);
+    },
+
+    async offerDraw() {
+      if (this.pvp.drawOfferedByMe) return;
+      this.pvp.drawOfferedByMe = true;
+
+      const { data: latest } = await supabaseClient
+        .from("matches")
+        .select("current_round")
+        .eq("id", this.pvp.match.id)
+        .single();
+
+      const round = { ...(latest?.current_round || {}) };
+      round.draw_offer_by = this.user.telegram_id;
+
+      await supabaseClient
+        .from("matches")
+        .update({ current_round: round })
+        .eq("id", this.pvp.match.id);
+    },
+
+    async respondToDraw(accepted) {
+      const { data: latest } = await supabaseClient
+        .from("matches")
+        .select("current_round")
+        .eq("id", this.pvp.match.id)
+        .single();
+
+      const round = { ...(latest?.current_round || {}) };
+      delete round.draw_offer_by;
+
+      if (accepted) {
+        await supabaseClient
+          .from("matches")
+          .update({
+            status: "finished",
+            winner_id: null,
+            current_round: {
+              ...round,
+              phase: "finished",
+              finish_reason: "draw",
+            },
+          })
+          .eq("id", this.pvp.match.id);
+      } else {
+        await supabaseClient
+          .from("matches")
+          .update({ current_round: round })
+          .eq("id", this.pvp.match.id);
+      }
+    },
+
+    async surrenderMatch() {
+      const enemyId =
+        this.myPlayerNum === 1
+          ? this.pvp.match.player2_id
+          : this.pvp.match.player1_id;
+      await supabaseClient
+        .from("matches")
+        .update({
+          status: "finished",
+          winner_id: enemyId,
+          current_round: {
+            phase: "finished",
+            finish_reason: "surrender",
+            surrendered_by: this.user.telegram_id,
+          },
+        })
+        .eq("id", this.pvp.match.id);
+    },
+
+    async handleMatchStateUpdate(match) {
+      if (match.status === "finished") {
+        this.clearAllTimers();
+        const round = match.current_round || {};
+        this.pvp.isDraw =
+          round.finish_reason === "draw" || match.winner_id === null;
+        this.pvp.iWon =
+          !this.pvp.isDraw &&
+          Number(match.winner_id) === Number(this.user.telegram_id);
+
+        if (this.pvp.isDraw) {
+          this.pvp.finishReasonText =
+            "Оба полководца согласились на перемирие.";
+        } else if (round.finish_reason === "surrender") {
+          this.pvp.finishReasonText = this.pvp.iWon
+            ? "Соперник признал поражение и сдал крепость!"
+            : "Вы сдались в этой битве.";
+        } else {
+          this.pvp.finishReasonText = this.pvp.iWon
+            ? "Вражеский замок полностью разрушен!"
+            : "Ваша крепость пала под натиском врага.";
+        }
+
+        this.screen = "pvp_result";
+
+        if (!this.pvp.finishHandled) {
+          this.pvp.finishHandled = true;
+          if (this.pvp.iWon) this.stats.pvpWins++;
+          if (this.pvp.isDraw) {
+            await this.awardXp(25, 0);
+          } else {
+            await this.awardXp(
+              this.pvp.iWon ? 50 : 15,
+              this.pvp.iWon ? 25 : -15,
+            );
+          }
+        }
+        return;
+      }
+
+      const myCellsCount = (match.board_state || []).filter(
+        (c) => c.owner === this.myPlayerNum,
+      ).length;
+      if (myCellsCount > this.stats.maxCellsCaptured) {
+        this.stats.maxCellsCaptured = myCellsCount;
+        this.saveStatsAndCheckAchievements();
+      }
+
+      const round = match.current_round || {};
+
+      if (round.phase === "select" && this.pvp.phase === "select") {
+        if (this.isMyTurnToPick && this.pvp.myChoice === "waiting_attacker") {
+          this.startSelectPhase();
+        }
+      }
+
+      if (
+        round.phase === "select" &&
+        this.myPlayerNum === 1 &&
+        !this.pvp.isProcessingRound
+      ) {
+        const attackerIsP1 =
+          Number(match.attacker_id) === Number(match.player1_id);
+        const attackerChoice = attackerIsP1 ? round.p1_choice : round.p2_choice;
+        const defenderChoice = attackerIsP1 ? round.p2_choice : round.p1_choice;
+        const totalWar =
+          match.is_total_war || match.board_state.every((c) => c.owner !== 0);
+        const step = round.turn_step || "attacker_pick";
+
+        if (step === "attacker_pick" && attackerChoice) {
+          let attackedEnemy = false;
+          if (attackerChoice === "castle_1" || attackerChoice === "castle_2") {
+            attackedEnemy = true;
+          } else if (typeof attackerChoice === "number") {
+            const targetCell = match.board_state.find(
+              (c) => c.id === attackerChoice,
+            );
+            const defenderNum = attackerIsP1 ? 2 : 1;
+            if (targetCell && targetCell.owner === defenderNum) {
+              attackedEnemy = true;
+            }
+          }
+
+          if (totalWar || attackedEnemy) {
+            this.pvp.isProcessingRound = true;
+            await this.prepareQuestionRound(
+              match,
+              round,
+              totalWar,
+              attackerIsP1,
+              attackerChoice,
+              null,
+            );
+          } else {
+            this.pvp.isProcessingRound = true;
+            await supabaseClient
+              .from("matches")
+              .update({
+                current_round: { ...round, turn_step: "defender_pick" },
+              })
+              .eq("id", match.id);
+            this.pvp.isProcessingRound = false;
+          }
+        } else if (
+          step === "defender_pick" &&
+          attackerChoice &&
+          defenderChoice
+        ) {
+          this.pvp.isProcessingRound = true;
+          await this.prepareQuestionRound(
+            match,
+            round,
+            false,
+            attackerIsP1,
+            attackerChoice,
+            defenderChoice,
+          );
+        }
+      }
+
+      if (round.phase === "announce" && this.pvp.phase !== "announce") {
+        this.clearAllTimers();
+        this.pvp.isProcessingRound = false;
+        this.pvp.phase = "announce";
+        this.pvp.timer = 3;
+
+        this.setupAnnounceVisuals(round);
+
+        this.pvp.timerInterval = setInterval(() => {
+          if (this.pvp.timer > 1) {
+            this.pvp.timer--;
+          } else {
+            clearInterval(this.pvp.timerInterval);
+          }
+        }, 1000);
+
+        if (this.myPlayerNum === 1) {
+          setTimeout(async () => {
+            await supabaseClient
+              .from("matches")
+              .update({
+                current_round: { ...round, phase: "question" },
+              })
+              .eq("id", match.id);
+          }, 3000);
+        }
+      }
+
+      if (round.phase === "question" && this.pvp.phase !== "question") {
+        this.clearAllTimers();
+        this.pvp.isProcessingRound = false;
+        this.pvp.phase = "question";
+        this.pvp.myAnswer = null;
+        this.pvp.spectatorSeenAnswer = null;
+        this.pvp.myNumberInput = "";
+        this.pvp.castleRevealData = null;
+        this.pvp.questionStartTime = Date.now();
+        this.pvp.timer = 20;
+
+        const attackerIsMe = this.isMyTurnToAttack;
+
+        if (round.conflict_type === "split") {
+          this.pvp.isSpectator = false;
+          this.pvp.bannerAlertClass = "";
+          this.pvp.currentDuelTitle = "🧭 Захват нейтральной территории!";
+          this.pvp.activeQuestion =
+            this.myPlayerNum === 1 ? round.q1 : round.q2;
+        } else if (round.conflict_type === "solo_neutral") {
+          this.pvp.isSpectator = !attackerIsMe;
+          this.pvp.bannerAlertClass = attackerIsMe ? "alert-attack" : "";
+          this.pvp.currentDuelTitle = attackerIsMe
+            ? `🧭 Захват нейтральной клетки №${round.target_cell}`
+            : "👁️ Соперник захватывает нейтральную территорию";
+          this.pvp.activeQuestion = round.q_shared;
+        } else if (round.conflict_type === "castle") {
+          this.pvp.isSpectator = false;
+          this.pvp.bannerAlertClass = attackerIsMe
+            ? "alert-attack"
+            : "alert-defense";
+          this.pvp.currentDuelTitle = attackerIsMe
+            ? "🔥 ШТУРМ ЗАМКА СОПЕРНИКА!"
+            : "🚨 ЗАЩИТА ЗАМКА! Спасите крепость!";
+          this.pvp.activeQuestion = round.q_shared;
+        } else {
+          this.pvp.isSpectator = false;
+          this.pvp.bannerAlertClass =
+            round.conflict_type === "duel_attack"
+              ? attackerIsMe
+                ? "alert-attack"
+                : "alert-defense"
+              : "alert-attack";
+          this.pvp.currentDuelTitle =
+            round.conflict_type === "duel_attack"
+              ? attackerIsMe
+                ? `⚔️ АТАКА НА КЛЕТКУ №${round.target_cell}`
+                : `🛡️ ЗАЩИТА КЛЕТКИ №${round.target_cell}`
+              : `⚡ СТОЛКНОВЕНИЕ ЗА КЛЕТКУ №${round.target_cell}!`;
+          this.pvp.activeQuestion = round.q_shared;
+        }
+
+        if (this.pvp.isSpectator) {
+          this.pvp.myAnswer = "__SPECTATOR__";
+        }
+
+        this.pvp.timerInterval = setInterval(() => {
+          if (this.pvp.timer > 1) {
+            this.pvp.timer--;
+          } else {
+            clearInterval(this.pvp.timerInterval);
+            if (this.pvp.myAnswer === null && !this.pvp.isSpectator) {
+              this.forceTimeoutAnswer();
+            }
+          }
+        }, 1000);
+
+        if (this.myPlayerNum === 1) {
+          this.pvp.safetyTimeout = setTimeout(async () => {
+            if (this.pvp.phase === "question" && !this.pvp.isProcessingRound) {
+              const { data: fresh } = await supabaseClient
+                .from("matches")
+                .select("*")
+                .eq("id", match.id)
+                .single();
+              const r = fresh?.current_round || {};
+              if (r.phase === "question") {
+                if (r.p1_answer === undefined) {
+                  r.p1_answer = "__TIMEOUT__";
+                  r.p1_time = 20000;
+                }
+                if (r.p2_answer === undefined) {
+                  r.p2_answer = "__TIMEOUT__";
+                  r.p2_time = 20000;
+                }
+                this.pvp.isProcessingRound = true;
+                await this.prepareRevealPhase(fresh, r);
+              }
+            }
+          }, 21800);
+        }
+      }
+
+      if (round.phase === "question" && this.pvp.isSpectator) {
+        const attackerAnswer =
+          this.myPlayerNum === 1 ? round.p2_answer : round.p1_answer;
+        if (attackerAnswer !== undefined) {
+          this.pvp.spectatorSeenAnswer = attackerAnswer;
+        }
+      }
+
+      if (
+        round.phase === "question" &&
+        this.myPlayerNum === 1 &&
+        !this.pvp.isProcessingRound
+      ) {
+        const readyToReveal =
+          round.conflict_type === "solo_neutral"
+            ? Number(match.attacker_id) === Number(match.player1_id)
+              ? round.p1_answer !== undefined
+              : round.p2_answer !== undefined
+            : round.p1_answer !== undefined && round.p2_answer !== undefined;
+
+        if (readyToReveal) {
+          this.pvp.isProcessingRound = true;
+          clearTimeout(this.pvp.safetyTimeout);
+          await this.prepareRevealPhase(match, round);
+        }
+      }
+
+      if (round.phase === "reveal" && this.pvp.phase !== "reveal") {
+        this.clearAllTimers();
+        this.pvp.isProcessingRound = false;
+        this.pvp.phase = "reveal";
+        this.pvp.revealStatusText = round.reveal_text || "Подводим итоги...";
+        this.pvp.castleRevealData = round.castle_reveal || null;
+
+        if (this.myPlayerNum === 1) {
+          const delay = round.conflict_type === "castle" ? 4500 : 3500;
+          setTimeout(async () => {
+            await this.resolveRoundOutcome(match, round);
+          }, delay);
+        }
+      }
+
+      if (round.phase === "round_result" && this.pvp.phase !== "round_result") {
+        this.clearAllTimers();
+        this.pvp.isProcessingRound = false;
+        this.pvp.phase = "round_result";
+        this.pvp.highlightedTarget = null;
+        this.pvp.bannerAlertClass = "";
+        this.pvp.roundSummaryText = round.summary;
+        this.pvp.castleHitAnim = Boolean(round.castle_hit);
+
+        if (this.myPlayerNum === 1) {
+          setTimeout(async () => {
+            const nextAttacker =
+              Number(match.attacker_id) === Number(match.player1_id)
+                ? match.player2_id
+                : match.player1_id;
+            const cleanRound = {
+              phase: "select",
+              turn_step: "attacker_pick",
+              p1_choice: null,
+              p2_choice: null,
+              used_question_ids: round.used_question_ids || [],
+            };
+            if (round.draw_offer_by)
+              cleanRound.draw_offer_by = round.draw_offer_by;
+
+            await supabaseClient
+              .from("matches")
+              .update({
+                attacker_id: nextAttacker,
+                current_round: cleanRound,
+              })
+              .eq("id", match.id);
+          }, 3200);
+        }
+      }
+
+      if (round.phase === "select" && this.pvp.phase === "round_result") {
+        this.startSelectPhase();
+      }
+    },
+
+    setupAnnounceVisuals(round) {
+      const attackerIsMe = this.isMyTurnToAttack;
+
+      if (round.conflict_type === "split") {
+        const myTarget =
+          this.myPlayerNum === 1 ? round.p1_choice : round.p2_choice;
+        this.pvp.highlightedTarget = myTarget;
+        this.pvp.bannerAlertClass = "";
+        this.pvp.announceTitle = `🧭 Вы выдвинулись на клетку №${myTarget}`;
+        this.pvp.announceSubtitle = "Соперник выбрал другую свободную землю";
+      } else if (round.conflict_type === "solo_neutral") {
+        this.pvp.highlightedTarget = attackerIsMe ? round.target_cell : null;
+        this.pvp.bannerAlertClass = attackerIsMe ? "alert-attack" : "";
+        this.pvp.announceTitle = attackerIsMe
+          ? `🧭 Вы захватываете нейтральную клетку №${round.target_cell}`
+          : "👁️ Соперник захватывает нейтральную территорию";
+        this.pvp.announceSubtitle = attackerIsMe
+          ? "Ответьте верно, чтобы занять её"
+          : "Наблюдайте за ходом соперника";
+      } else if (round.conflict_type === "castle") {
+        this.pvp.highlightedTarget = round.target_castle;
+        this.pvp.bannerAlertClass = attackerIsMe
+          ? "alert-attack"
+          : "alert-defense";
+        this.pvp.announceTitle = attackerIsMe
+          ? "🔥 ВЫ ШТУРМУЕТЕ ЗАМОК СОПЕРНИКА!"
+          : "🚨 ТРЕВОГА! СОПЕРНИК НАПАЛ НА ВАШ ЗАМОК!";
+        this.pvp.announceSubtitle =
+          "Победит тот, кто ответит точнее (а при равенстве — быстрее)!";
+      } else if (round.conflict_type === "duel_attack") {
+        this.pvp.highlightedTarget = round.target_cell;
+        this.pvp.bannerAlertClass = attackerIsMe
+          ? "alert-attack"
+          : "alert-defense";
+        this.pvp.announceTitle = attackerIsMe
+          ? `⚔️ ВЫ НАПАЛИ НА КЛЕТКУ №${round.target_cell}!`
+          : `🛡️ ЗАЩИТА! СОПЕРНИК АТАКУЕТ ВАШУ КЛЕТКУ №${round.target_cell}!`;
+        this.pvp.announceSubtitle =
+          "Начинается Тотальная война! Победит быстрейший!";
+      } else {
+        this.pvp.highlightedTarget = round.target_cell;
+        this.pvp.bannerAlertClass = "alert-attack";
+        this.pvp.announceTitle = `⚡ СТОЛКНОВЕНИЕ НА КЛЕТКЕ №${round.target_cell}!`;
+        this.pvp.announceSubtitle =
+          "Оба выбрали одну цель! Начинается Тотальная война!";
+      }
+    },
+
+    // Выбор уникального вопроса без повторов в рамках текущего матча
+    async getUniqueQuestion(categories, type = "choice", usedIds = []) {
+      const { data } = await supabaseClient
+        .from("questions")
+        .select("*")
+        .in("category", categories)
+        .eq("type", type);
+
+      if (!data || data.length === 0)
+        return { question: null, resetUsed: false };
+
+      const unused = data.filter((q) => !usedIds.includes(q.id));
+      if (unused.length > 0) {
+        const picked = unused[Math.floor(Math.random() * unused.length)];
+        return { question: picked, resetUsed: false };
+      }
+
+      // Если весь пул вопросов исчерпан — сбрасываем историю и берём заново
+      const picked = data[Math.floor(Math.random() * data.length)];
+      return { question: picked, resetUsed: true };
+    },
+
+    async prepareQuestionRound(
+      match,
+      round,
+      totalWar,
+      attackerIsP1,
+      attackerChoice,
+      defenderChoice,
+    ) {
+      const cats = match.allowed_categories;
+      let usedIds = [...(round.used_question_ids || [])];
+
+      const baseRound = {
+        ...(round.draw_offer_by ? { draw_offer_by: round.draw_offer_by } : {}),
+      };
+
+      if (attackerChoice === "castle_1" || attackerChoice === "castle_2") {
+        const { question: qShared, resetUsed } = await this.getUniqueQuestion(
+          cats,
+          "number",
+          usedIds,
+        );
+        if (resetUsed) usedIds = [];
+        if (qShared?.id) usedIds.push(qShared.id);
+
+        await supabaseClient
+          .from("matches")
+          .update({
+            is_total_war: true,
+            current_round: {
+              ...baseRound,
+              used_question_ids: usedIds,
+              phase: "announce",
+              conflict_type: "castle",
+              target_castle: attackerChoice,
+              q_shared: qShared,
+            },
+          })
+          .eq("id", match.id);
+        return;
+      }
+
+      const targetCellObj = match.board_state.find(
+        (c) => c.id === attackerChoice,
+      );
+      const defenderNum = attackerIsP1 ? 2 : 1;
+
+      if (targetCellObj && targetCellObj.owner === defenderNum) {
+        const { question: qShared, resetUsed } = await this.getUniqueQuestion(
+          cats,
+          "choice",
+          usedIds,
+        );
+        if (resetUsed) usedIds = [];
+        if (qShared?.id) usedIds.push(qShared.id);
+
+        await supabaseClient
+          .from("matches")
+          .update({
+            is_total_war: true,
+            current_round: {
+              ...baseRound,
+              used_question_ids: usedIds,
+              phase: "announce",
+              conflict_type: "duel_attack",
+              target_cell: attackerChoice,
+              triggered_total_war: !totalWar,
+              q_shared: qShared,
+            },
+          })
+          .eq("id", match.id);
+        return;
+      }
+
+      if (totalWar) {
+        const { question: qShared, resetUsed } = await this.getUniqueQuestion(
+          cats,
+          "choice",
+          usedIds,
+        );
+        if (resetUsed) usedIds = [];
+        if (qShared?.id) usedIds.push(qShared.id);
+
+        await supabaseClient
+          .from("matches")
+          .update({
+            current_round: {
+              ...baseRound,
+              used_question_ids: usedIds,
+              phase: "announce",
+              conflict_type: "solo_neutral",
+              target_cell: attackerChoice,
+              q_shared: qShared,
+            },
+          })
+          .eq("id", match.id);
+        return;
+      }
+
+      if (round.p1_choice === round.p2_choice) {
+        const { question: qShared, resetUsed } = await this.getUniqueQuestion(
+          cats,
+          "choice",
+          usedIds,
+        );
+        if (resetUsed) usedIds = [];
+        if (qShared?.id) usedIds.push(qShared.id);
+
+        await supabaseClient
+          .from("matches")
+          .update({
+            is_total_war: true,
+            current_round: {
+              ...baseRound,
+              used_question_ids: usedIds,
+              phase: "announce",
+              conflict_type: "duel_neutral",
+              target_cell: round.p1_choice,
+              triggered_total_war: true,
+              q_shared: qShared,
+            },
+          })
+          .eq("id", match.id);
+        return;
+      }
+
+      // Split: подбираем два гарантированно разных вопроса
+      const res1 = await this.getUniqueQuestion(cats, "choice", usedIds);
+      if (res1.resetUsed) usedIds = [];
+      if (res1.question?.id) usedIds.push(res1.question.id);
+
+      const res2 = await this.getUniqueQuestion(cats, "choice", usedIds);
+      if (res2.resetUsed) {
+        usedIds = res1.question?.id ? [res1.question.id] : [];
+      }
+      if (res2.question?.id) usedIds.push(res2.question.id);
+
+      await supabaseClient
+        .from("matches")
+        .update({
+          current_round: {
+            ...baseRound,
+            used_question_ids: usedIds,
+            phase: "announce",
+            conflict_type: "split",
+            p1_choice: round.p1_choice,
+            p2_choice: round.p2_choice,
+            q1: res1.question,
+            q2: res2.question,
+          },
+        })
+        .eq("id", match.id);
+    },
+
+    async submitPvpChoice(option) {
+      if (
+        this.pvp.phase !== "question" ||
+        this.pvp.myAnswer !== null ||
+        this.pvp.isSpectator
+      )
+        return;
+      const elapsed = Date.now() - this.pvp.questionStartTime;
+      this.pvp.myAnswer = option;
+      this.pvp.myAnswerTime = elapsed;
+      await this.sendPvpAnswerToDb(option, elapsed);
+    },
+
+    async submitPvpNumber() {
+      if (
+        this.pvp.phase !== "question" ||
+        this.pvp.myAnswer !== null ||
+        !this.pvp.myNumberInput
+      )
+        return;
+      const elapsed = Date.now() - this.pvp.questionStartTime;
+      const val = String(this.pvp.myNumberInput).trim();
+      this.pvp.myAnswer = val;
+      this.pvp.myAnswerTime = elapsed;
+      await this.sendPvpAnswerToDb(val, elapsed);
+    },
+
+    async forceTimeoutAnswer() {
+      if (this.pvp.myAnswer !== null) return;
+      this.pvp.myAnswer = "__TIMEOUT__";
+      this.pvp.myAnswerTime = 20000;
+      await this.sendPvpAnswerToDb("__TIMEOUT__", 20000);
+    },
+
+    async sendPvpAnswerToDb(answer, timeMs) {
+      const { data: latest } = await supabaseClient
+        .from("matches")
+        .select("current_round")
+        .eq("id", this.pvp.match.id)
+        .single();
+
+      const round = { ...(latest?.current_round || {}) };
+      if (this.myPlayerNum === 1) {
+        round.p1_answer = answer;
+        round.p1_time = timeMs;
+      } else {
+        round.p2_answer = answer;
+        round.p2_time = timeMs;
+      }
+
+      await supabaseClient
+        .from("matches")
+        .update({ current_round: round })
+        .eq("id", this.pvp.match.id);
+    },
+
+    getPvpOptionClass(opt) {
+      const round = this.pvp.match?.current_round || {};
+
+      if (this.pvp.phase === "reveal") {
+        if (opt === this.pvp.activeQuestion.correct_answer) return "correct";
+        if (this.pvp.isSpectator) {
+          const attackerAns =
+            this.myPlayerNum === 1 ? round.p2_answer : round.p1_answer;
+          if (opt === attackerAns) return "wrong";
+        } else if (opt === this.pvp.myAnswer) {
+          return "wrong";
+        }
+        return "";
+      }
+
+      if (this.pvp.isSpectator) {
+        if (!this.pvp.spectatorSeenAnswer) return "";
+        if (opt === this.pvp.spectatorSeenAnswer) return "selected";
+        return "";
+      }
+
+      if (this.pvp.myAnswer === null) return "";
+      if (opt === this.pvp.activeQuestion.correct_answer) return "correct";
+      if (opt === this.pvp.myAnswer) return "wrong";
+      return "";
+    },
+
+    async prepareRevealPhase(match, round) {
+      let revealText = "Правильный ответ подсвечен зелёным!";
+      let castleReveal = null;
+
+      if (round.conflict_type === "castle") {
+        const trueNum = Number(round.q_shared.correct_answer);
+        const p1Has =
+          round.p1_answer !== undefined && round.p1_answer !== "__TIMEOUT__";
+        const p2Has =
+          round.p2_answer !== undefined && round.p2_answer !== "__TIMEOUT__";
+        const p1Diff = p1Has
+          ? Math.abs(Number(round.p1_answer) - trueNum)
+          : Infinity;
+        const p2Diff = p2Has
+          ? Math.abs(Number(round.p2_answer) - trueNum)
+          : Infinity;
+
+        let winnerNum = 0;
+        if (p1Diff !== Infinity || p2Diff !== Infinity) {
+          if (p1Diff < p2Diff) winnerNum = 1;
+          else if (p2Diff < p1Diff) winnerNum = 2;
+          else
+            winnerNum =
+              (round.p1_time || 20000) <= (round.p2_time || 20000) ? 1 : 2;
+        }
+
+        castleReveal = {
+          trueNum,
+          p1Val: p1Has ? round.p1_answer : "Нет ответа",
+          p2Val: p2Has ? round.p2_answer : "Нет ответа",
+          p1Time: p1Has ? `${((round.p1_time || 0) / 1000).toFixed(2)}с` : "—",
+          p2Time: p2Has ? `${((round.p2_time || 0) / 1000).toFixed(2)}с` : "—",
+          winnerNum,
+          winnerName:
+            winnerNum === 1
+              ? this.pvp.p1Name
+              : winnerNum === 2
+                ? this.pvp.p2Name
+                : null,
+          winnerAvatar: winnerNum === 1 ? "🔵" : "🔴",
+        };
+        revealText =
+          winnerNum > 0
+            ? "Осада завершена! Смотрим результат..."
+            : "Никто не дал ответа!";
+      }
+
+      await supabaseClient
+        .from("matches")
+        .update({
+          current_round: {
+            ...round,
+            phase: "reveal",
+            reveal_text: revealText,
+            castle_reveal: castleReveal,
+          },
+        })
+        .eq("id", match.id);
+    },
+
+    async resolveRoundOutcome(match, round) {
+      let board = [...match.board_state];
+      let p1Hp = match.player1_hp;
+      let p2Hp = match.player2_hp;
+      let summary = "";
+      let castleHit = false;
+
+      if (round.conflict_type === "split") {
+        const p1Ok = round.p1_answer === round.q1.correct_answer;
+        const p2Ok = round.p2_answer === round.q2.correct_answer;
+        if (p1Ok && round.p1_choice) {
+          board = board.map((c) =>
+            c.id === round.p1_choice ? { ...c, owner: 1 } : c,
+          );
+        }
+        if (p2Ok && round.p2_choice) {
+          board = board.map((c) =>
+            c.id === round.p2_choice ? { ...c, owner: 2 } : c,
+          );
+        }
+        summary = `Синие: ${p1Ok ? "захватили клетку!" : "ошибка."} | Алые: ${p2Ok ? "захватили клетку!" : "ошибка."}`;
+      } else if (round.conflict_type === "solo_neutral") {
+        const attackerIsP1 =
+          Number(match.attacker_id) === Number(match.player1_id);
+        const attackerAns = attackerIsP1 ? round.p1_answer : round.p2_answer;
+        const isOk = attackerAns === round.q_shared.correct_answer;
+        const attackerNum = attackerIsP1 ? 1 : 2;
+
+        if (isOk) {
+          board = board.map((c) =>
+            c.id === round.target_cell ? { ...c, owner: attackerNum } : c,
+          );
+          summary = `${attackerNum === 1 ? "Синие 🔵" : "Алые 🔴"} захватили нейтральную клетку №${round.target_cell}!`;
+        } else {
+          summary = `${attackerNum === 1 ? "Синие 🔵" : "Алые 🔴"} ошиблись — клетка №${round.target_cell} осталась свободной.`;
+        }
+      } else if (
+        round.conflict_type === "duel_neutral" ||
+        round.conflict_type === "duel_attack"
+      ) {
+        const correct = round.q_shared.correct_answer;
+        const p1Ok = round.p1_answer === correct;
+        const p2Ok = round.p2_answer === correct;
+        let winnerNum = 0;
+
+        if (p1Ok && !p2Ok) winnerNum = 1;
+        else if (p2Ok && !p1Ok) winnerNum = 2;
+        else if (p1Ok && p2Ok)
+          winnerNum =
+            (round.p1_time || 20000) <= (round.p2_time || 20000) ? 1 : 2;
+
+        if (winnerNum > 0) {
+          board = board.map((c) =>
+            c.id === round.target_cell ? { ...c, owner: winnerNum } : c,
+          );
+          summary = `Клетку №${round.target_cell} удержали/забрали ${winnerNum === 1 ? "Синие 🔵" : "Алые 🔴"}!`;
+        } else {
+          summary = `Оба ошиблись! Клетка №${round.target_cell} осталась у прежнего владельца.`;
+        }
+
+        if (round.triggered_total_war) {
+          summary += " 🔥 Начинается Тотальная война!";
+        }
+      } else if (round.conflict_type === "castle") {
+        const trueNum = Number(round.q_shared.correct_answer);
+        const p1Has =
+          round.p1_answer !== undefined && round.p1_answer !== "__TIMEOUT__";
+        const p2Has =
+          round.p2_answer !== undefined && round.p2_answer !== "__TIMEOUT__";
+        const p1Diff = p1Has
+          ? Math.abs(Number(round.p1_answer) - trueNum)
+          : Infinity;
+        const p2Diff = p2Has
+          ? Math.abs(Number(round.p2_answer) - trueNum)
+          : Infinity;
+        const attackerIsP1 =
+          Number(match.attacker_id) === Number(match.player1_id);
+
+        const p1WinsCastle =
+          p1Diff !== Infinity &&
+          (p1Diff < p2Diff ||
+            (p1Diff === p2Diff &&
+              (round.p1_time || 20000) <= (round.p2_time || 20000)));
+        const p2WinsCastle =
+          p2Diff !== Infinity &&
+          (p2Diff < p1Diff ||
+            (p1Diff === p2Diff &&
+              (round.p2_time || 20000) < (round.p1_time || 20000)));
+
+        if (attackerIsP1 && p1WinsCastle) {
+          p2Hp = Math.max(0, p2Hp - 1);
+          castleHit = true;
+          summary = `💥 ПРЯМОЕ ПОПАДАНИЕ! Замок Алых потерял 1 HP!`;
+        } else if (!attackerIsP1 && p2WinsCastle) {
+          p1Hp = Math.max(0, p1Hp - 1);
+          castleHit = true;
+          summary = `💥 ПРЯМОЕ ПОПАДАНИЕ! Замок Синих потерял 1 HP!`;
+        } else {
+          summary = `🛡️ Замок выстоял! Атака успешно отражена.`;
+        }
+      }
+
+      const totalWarNow =
+        match.is_total_war || board.every((c) => c.owner !== 0);
+      const keepRoundFields = {
+        used_question_ids: round.used_question_ids || [],
+        ...(round.draw_offer_by ? { draw_offer_by: round.draw_offer_by } : {}),
+      };
+
+      if (p1Hp === 0 || p2Hp === 0) {
+        const winnerId = p1Hp === 0 ? match.player2_id : match.player1_id;
+        await supabaseClient
+          .from("matches")
+          .update({
+            board_state: board,
+            player1_hp: p1Hp,
+            player2_hp: p2Hp,
+            is_total_war: totalWarNow,
+            status: "finished",
+            winner_id: winnerId,
+            current_round: {
+              phase: "finished",
+              finish_reason: "castle_destroyed",
+              summary,
+              castle_hit: castleHit,
+            },
+          })
+          .eq("id", match.id);
+      } else {
+        await supabaseClient
+          .from("matches")
+          .update({
+            board_state: board,
+            player1_hp: p1Hp,
+            player2_hp: p2Hp,
+            is_total_war: totalWarNow,
+            current_round: {
+              ...keepRoundFields,
+              phase: "round_result",
+              summary,
+              castle_hit: castleHit,
+            },
+          })
+          .eq("id", match.id);
+      }
+    },
+
+    exitToHub() {
+      this.clearAllTimers();
+      if (this.pvp.channel) supabaseClient.removeChannel(this.pvp.channel);
+      this.screen = "hub";
+    },
+  },
+}).mount("#app");

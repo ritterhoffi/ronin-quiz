@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>RoninQuiz | Интеллектуальная викторина</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app" v-cloak>
+      <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ О НОВОМ ДОСТИЖЕНИИ -->
+      <div
+        class="achievement-toast"
+        v-if="toastAchievement"
+        @click="toastAchievement = null"
+      >
+        <div class="toast-icon">{{ toastAchievement.icon }}</div>
+        <div>
+          <div class="toast-label">ДОСТИЖЕНИЕ ОТКРЫТО!</div>
+          <div class="toast-title">{{ toastAchievement.title }}</div>
+        </div>
+      </div>
+
+      <!-- ВЕРХНЯЯ ПАНЕЛЬ ПРОФИЛЯ (Видна на главных вкладках) -->
+      <header class="top-bar" v-if="isMainNavScreen">
+        <div class="profile-card">
+          <div class="avatar-circle" @click="openNickModal">
+            <img
+              v-if="tgAvatarUrl"
+              :src="tgAvatarUrl"
+              alt="Avatar"
+              class="tg-avatar-img"
+            />
+            <span v-else class="samurai-avatar-fallback">🥷</span>
+          </div>
+          <div class="profile-info" @click="openNickModal">
+            <div class="nickname">
+              <span>{{ user.display_name }}</span>
+              <span class="edit-pencil">✎</span>
+            </div>
+            <div class="level-row">Ур. {{ user.level }}</div>
+            <div class="xp-bar-bg">
+              <div
+                class="xp-bar-fill"
+                :style="{ width: xpPercent + '%' }"
+              ></div>
+            </div>
+          </div>
+
+          <!-- СЛОТ ВЫБРАННОГО ДОСТИЖЕНИЯ (ГЕРБ) -->
+          <button
+            class="crest-slot"
+            @click="showCrestPicker = true"
+            title="Выбрать герб-достижение"
+          >
+            <span v-if="equippedAchievement" class="crest-icon"
+              >{{ equippedAchievement.icon }}</span
+            >
+            <span v-else class="crest-empty">💠</span>
+          </button>
+        </div>
+
+        <div class="rating-pill">🏆 {{ user.rating }}</div>
+      </header>
+
+      <!-- ВКЛАДКА 1: ТЕМЫ (Модульная Bento-сетка 2x2 + 1) -->
+      <main class="hub-screen" v-if="screen === 'hub'">
+        <div class="hub-section-header">
+          <h2 class="hub-title">Путь знаний</h2>
+          <span class="hub-subtitle">Соло-испытания • 10 этажей</span>
+        </div>
+
+        <div class="bento-grid">
+          <div
+            v-for="(item, idx) in buildings"
+            :key="item.id"
+            class="topic-module"
+            :class="['accent-' + item.id, { 'is-wide': idx === 4 }]"
+            @click="openBuildingScreen(item)"
+          >
+            <div class="module-top">
+              <div class="module-icon-badge">{{ item.icon }}</div>
+              <span class="module-arrow">→</span>
+            </div>
+
+            <div class="module-body">
+              <div class="module-name">{{ item.name }}</div>
+              <div class="module-desc">{{ item.shortDesc }}</div>
+            </div>
+
+            <div class="module-footer">
+              <div class="module-prog-row">
+                <span>{{ getBuildingProgressText(item.id) }}</span>
+                <span class="module-prog-pct"
+                  >{{ getBuildingProgressPercent(item.id) }}%</span
+                >
+              </div>
+              <div class="module-prog-bg">
+                <div
+                  class="module-prog-fill"
+                  :style="{ width: getBuildingProgressPercent(item.id) + '%' }"
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- ПОЛНОЭКРАННОЕ ОКНО ТЕМЫ: СОТЫ ПОДТЕМ -->
+      <section
+        class="building-detail-screen"
+        :class="'theme-' + activeBuilding.id"
+        v-if="screen === 'building_detail' && activeBuilding"
+      >
+        <div class="solo-header">
+          <button class="back-btn" @click="screen = 'hub'">← К темам</button>
+          <div class="floor-counter">{{ activeBuilding.name }}</div>
+          <div class="header-spacer"></div>
+        </div>
+
+        <div class="building-hero">
+          <div class="detail-emblem-badge">{{ activeBuilding.icon }}</div>
+          <p class="building-desc">{{ activeBuilding.desc }}</p>
+          <div class="tower-rules-pill">
+            10 вопросов по сложности • ❤️ 3 жизни
+          </div>
+        </div>
+
+        <!-- ПЧЕЛИНЫЕ СОТЫ ПОДТЕМ (2 - 1 - 2) -->
+        <div class="honeycomb-wrapper">
+          <div class="hex-row">
+            <div
+              v-for="sub in activeBuildingSubtopics.slice(0, 2)"
+              :key="sub.name"
+              class="honeycomb-cell"
+              :class="{ mastered: sub.done >= sub.total && sub.total > 0 }"
+              @click="startSoloSubtopic(sub)"
+            >
+              <div class="hex-inner">
+                <div class="hex-title">{{ sub.name }}</div>
+                <div class="hex-prog">{{ sub.done }} / {{ sub.total }}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hex-row center">
+            <div
+              v-if="activeBuildingSubtopics[2]"
+              class="honeycomb-cell"
+              :class="{ mastered: activeBuildingSubtopics[2].done >= activeBuildingSubtopics[2].total && activeBuildingSubtopics[2].total > 0 }"
+              @click="startSoloSubtopic(activeBuildingSubtopics[2])"
+            >
+              <div class="hex-inner">
+                <div class="hex-title">
+                  {{ activeBuildingSubtopics[2].name }}
+                </div>
+                <div class="hex-prog">
+                  {{ activeBuildingSubtopics[2].done }} / {{
+                  activeBuildingSubtopics[2].total }}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hex-row">
+            <div
+              v-for="sub in activeBuildingSubtopics.slice(3, 5)"
+              :key="sub.name"
+              class="honeycomb-cell"
+              :class="{ mastered: sub.done >= sub.total && sub.total > 0 }"
+              @click="startSoloSubtopic(sub)"
+            >
+              <div class="hex-inner">
+                <div class="hex-title">{{ sub.name }}</div>
+                <div class="hex-prog">{{ sub.done }} / {{ sub.total }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ЭКРАН 2: СОЛО-БАШНЯ ИСПЫТАНИЙ -->
+      <section class="solo-screen" v-if="screen === 'solo'">
+        <div class="solo-header">
+          <button class="back-btn" @click="screen = 'building_detail'">
+            ✕ Выйти
+          </button>
+          <div class="floor-counter">
+            Этаж {{ solo.floor }} / {{ solo.questions.length }}
+          </div>
+          <div class="hearts">
+            <span v-for="n in 3" :key="n"
+              >{{ n <= solo.hearts ? '❤️' : '🖤' }}</span
+            >
+          </div>
+        </div>
+
+        <div class="question-card" v-if="currentQuestion">
+          <div class="q-meta-row">
+            <div class="q-category">
+              {{ activeBuilding.name }} • {{ solo.subtopicName }}
+            </div>
+            <div class="q-diff-badge">
+              Сложность: {{ '★'.repeat(currentQuestion.difficulty || 1) }}
+            </div>
+          </div>
+
+          <h2 class="q-text">{{ currentQuestion.question }}</h2>
+
+          <div class="options-list" v-if="currentQuestion.type === 'choice'">
+            <button
+              v-for="opt in currentQuestion.options"
+              :key="opt"
+              class="option-btn"
+              :class="getOptionClass(opt)"
+              :disabled="solo.answered"
+              @click="submitChoiceAnswer(opt)"
+            >
+              {{ opt }}
+            </button>
+          </div>
+
+          <div class="number-input-box" v-else>
+            <input
+              type="number"
+              v-model="solo.numberInput"
+              placeholder="Введите число..."
+              :disabled="solo.answered"
+            />
+            <button
+              class="submit-num-btn"
+              :disabled="solo.answered || !solo.numberInput"
+              @click="submitNumberAnswer"
+            >
+              Ответить
+            </button>
+          </div>
+
+          <div class="explanation-box" v-if="solo.answered">
+            <div class="result-status" :class="solo.isCorrect ? 'win' : 'lose'">
+              <span v-if="solo.isCorrect">Верно! (+10 XP)</span>
+              <span v-else>Ошибка! Потеряна жизнь</span>
+            </div>
+            <p class="exp-text">{{ currentQuestion.explanation }}</p>
+            <button class="next-btn" @click="nextSoloStep">
+              <span
+                v-if="solo.hearts === 0 || solo.floor >= solo.questions.length"
+                >Завершить испытание</span
+              >
+              <span v-else>Следующий этаж →</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ЭКРАН 3: ИТОГИ СОЛО-БАШНИ -->
+      <section class="result-screen" v-if="screen === 'solo_result'">
+        <div class="result-card">
+          <div class="result-big-icon">{{ solo.hearts > 0 ? '🏆' : '💔' }}</div>
+          <h1>
+            <span v-if="solo.hearts > 0">Испытание пройдено!</span>
+            <span v-else>Поражение</span>
+          </h1>
+          <p>
+            Пройдено этажей: {{ solo.completedFloors }} из {{
+            solo.questions.length }}
+          </p>
+          <p class="xp-earned">Заработано опыта: +{{ solo.earnedXp }} XP</p>
+          <button class="next-btn" @click="screen = 'building_detail'">
+            Вернуться к подтемам
+          </button>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 2: ДУЭЛЬ -->
+      <section class="pvp-lobby" v-if="screen === 'pvp_lobby'">
+        <div class="lobby-card" v-if="!pvp.waitingRoom">
+          <h3>⚔️ Вызвать на дуэль</h3>
+          <p class="sub-text">Выберите темы для сражения:</p>
+
+          <div class="mode-switch">
+            <button
+              :class="{ active: pvp.mode === 'random' }"
+              @click="pvp.mode = 'random'"
+            >
+              🎲 Все 5 тем
+            </button>
+            <button
+              :class="{ active: pvp.mode === 'custom' }"
+              @click="pvp.mode = 'custom'"
+            >
+              🎯 Свой выбор
+            </button>
+          </div>
+
+          <div class="topics-selector" v-if="pvp.mode === 'custom'">
+            <label v-for="b in buildings" :key="b.id" class="topic-check">
+              <input
+                type="checkbox"
+                :value="b.id"
+                v-model="pvp.selectedCategories"
+              />
+              <span>{{ b.icon }} {{ b.name }}</span>
+            </label>
+          </div>
+
+          <button class="pvp-btn" @click="createPvpRoom">
+            🏰 Создать комнату и выбрать друга
+          </button>
+
+          <!-- СПИСОК НЕДАВНИХ СОПЕРНИКОВ -->
+          <div class="friends-section" v-if="recentOpponents.length > 0">
+            <div class="section-mini-title">👥 Недавние соперники</div>
+            <div class="friend-row" v-for="op in recentOpponents" :key="op.id">
+              <div class="friend-info">
+                <span class="f-ava">🥷</span>
+                <div>
+                  <div class="f-name">{{ op.name }}</div>
+                  <div class="f-sub">Сражались ранее</div>
+                </div>
+              </div>
+              <button class="btn-challenge-small" @click="createPvpRoom">
+                Вызвать
+              </button>
+            </div>
+          </div>
+
+          <div class="divider">ИЛИ ВОЙТИ ПО КОДУ</div>
+
+          <div class="join-box">
+            <input
+              type="text"
+              v-model="pvp.joinCodeInput"
+              maxlength="4"
+              placeholder="Код (4 цифры)"
+            />
+            <button class="submit-num-btn" @click="joinPvpRoom">Войти</button>
+          </div>
+        </div>
+
+        <!-- КОМНАТА ОЖИДАНИЯ -->
+        <div class="lobby-card waiting-box" v-else>
+          <h3>Комната готова!</h3>
+          <p class="sub-text">Отправьте приглашение другу в Telegram:</p>
+          <div class="room-code-display">{{ pvp.match.room_code }}</div>
+
+          <button class="pvp-btn" @click="inviteTelegramFriend">
+            📨 Выбрать друга в Telegram
+          </button>
+          <button class="next-btn" @click="copyInviteLink">
+            🔗 Скопировать ссылку-приглашение
+          </button>
+          <button class="back-btn full-width-btn" @click="cancelPvpRoom">
+            Отменить
+          </button>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 3: ДОСТИЖЕНИЯ -->
+      <section class="achievements-screen" v-if="screen === 'achievements'">
+        <div class="ach-header-card">
+          <h3>🏅 Зал Славы Ронина</h3>
+          <p class="sub-text">
+            Открыто: {{ unlockedCount }} из {{ achievementsList.length }}
+          </p>
+        </div>
+
+        <div class="ach-list">
+          <div
+            v-for="ach in achievementsList"
+            :key="ach.id"
+            class="ach-card"
+            :class="{ unlocked: ach.unlocked }"
+          >
+            <div class="ach-icon-box">
+              <span v-if="ach.unlocked">{{ ach.icon }}</span>
+              <span v-else>🔒</span>
+            </div>
+            <div class="ach-body">
+              <div class="ach-title">{{ ach.title }}</div>
+              <div class="ach-desc">{{ ach.desc }}</div>
+              <div class="ach-prog-bar">
+                <div
+                  class="ach-prog-fill"
+                  :style="{ width: Math.min(100, Math.round((ach.current / ach.target) * 100)) + '%' }"
+                ></div>
+              </div>
+              <div class="ach-prog-text">
+                {{ Math.min(ach.current, ach.target) }} / {{ ach.target }}
+              </div>
+            </div>
+            <div class="ach-action" v-if="ach.unlocked">
+              <button
+                class="equip-btn"
+                :class="{ equipped: user.equipped_achievement === ach.id }"
+                @click="equipAchievement(ach.id)"
+              >
+                <span v-if="user.equipped_achievement === ach.id"
+                  >Надето ✓</span
+                >
+                <span v-else>В герб</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- НИЖНЯЯ ЗАКРУГЛЕННАЯ ПАНЕЛЬ НАВИГАЦИИ -->
+      <nav class="bottom-nav-pill" v-if="isMainNavScreen">
+        <button
+          class="nav-pill-btn"
+          :class="{ active: screen === 'hub' }"
+          @click="switchMainTab('hub')"
+        >
+          <span class="nav-ico">📚</span>
+          <span class="nav-txt">Темы</span>
+        </button>
+
+        <button
+          class="nav-pill-btn"
+          :class="{ active: screen === 'pvp_lobby' }"
+          @click="switchMainTab('pvp_lobby')"
+        >
+          <span class="nav-ico">⚔️</span>
+          <span class="nav-txt">Дуэль</span>
+        </button>
+
+        <button
+          class="nav-pill-btn"
+          :class="{ active: screen === 'achievements' }"
+          @click="switchMainTab('achievements')"
+        >
+          <span class="nav-ico">🏅</span>
+          <span class="nav-txt">Достижения</span>
+          <span class="nav-dot" v-if="hasUnseenAchievement"></span>
+        </button>
+      </nav>
+
+      <!-- МОДАЛЬНОЕ ОКНО 1: РЕДАКТИРОВАНИЕ НИКНЕЙМА -->
+      <div
+        class="modal-backdrop"
+        v-if="showNickModal"
+        @click.self="showNickModal = false"
+      >
+        <div class="modal-box">
+          <h3>Имя Ронина</h3>
+          <p class="sub-text">Как вас будут видеть соперники в бою:</p>
+          <input
+            type="text"
+            v-model="nickInput"
+            maxlength="18"
+            class="modal-input"
+            placeholder="Введите ник..."
+          />
+          <div class="modal-actions">
+            <button class="back-btn" @click="showNickModal = false">
+              Отмена
+            </button>
+            <button class="next-btn no-top-margin" @click="saveNickname">
+              Сохранить
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- МОДАЛЬНОЕ ОКНО 2: ВЫБОР ГЕРБА -->
+      <div
+        class="modal-backdrop"
+        v-if="showCrestPicker"
+        @click.self="showCrestPicker = false"
+      >
+        <div class="modal-box">
+          <h3>💠 Герб Ронина</h3>
+          <p class="sub-text">
+            Выберите открытое достижение для отображения в профиле:
+          </p>
+          <div class="crest-grid" v-if="unlockedAchievements.length > 0">
+            <button
+              v-for="ach in unlockedAchievements"
+              :key="ach.id"
+              class="crest-pick-btn"
+              :class="{ selected: user.equipped_achievement === ach.id }"
+              @click="equipAchievement(ach.id); showCrestPicker = false"
+            >
+              <span class="crest-pick-icon">{{ ach.icon }}</span>
+              <span class="crest-pick-title">{{ ach.title }}</span>
+            </button>
+          </div>
+          <p v-else class="sub-text modal-empty-text">
+            Пока нет открытых достижений. Пройдите первый этаж башни!
+          </p>
+          <button
+            class="back-btn full-width-btn"
+            @click="showCrestPicker = false"
+          >
+            Закрыть
+          </button>
+        </div>
+      </div>
+
+      <!-- ЭКРАН 5: ПОЛЕ БОЯ PvP-ДУЭЛИ -->
+      <section
+        class="pvp-battle"
+        :class="{ 'castle-hit-shake': pvp.castleHitAnim }"
+        v-if="screen === 'pvp_battle' && pvp.match"
+      >
+        <div class="combatant-bar enemy-bar">
+          <div class="combatant-meta">
+            <div class="combatant-avatar enemy">
+              {{ enemyPlayerNum === 1 ? '🔵' : '🔴' }}
+            </div>
+            <div>
+              <div class="combatant-name">{{ enemyDisplayName }}</div>
+              <div class="combatant-stats">
+                Ур. {{ enemyLevel }} • 🏆 {{ enemyRating }}
+              </div>
+            </div>
+          </div>
+          <div class="castle-hp-pills">
+            <span v-for="n in 3" :key="n"
+              >{{ n <= enemyCastleHp ? '🏯' : '💥' }}</span
+            >
+          </div>
+        </div>
+
+        <div class="draw-offer-banner" v-if="hasIncomingDrawOffer">
+          <div>🤝 Соперник предлагает ничью!</div>
+          <div class="draw-offer-actions">
+            <button class="btn-accept-draw" @click="respondToDraw(true)">
+              Принять
+            </button>
+            <button class="btn-decline-draw" @click="respondToDraw(false)">
+              Отклонить
+            </button>
+          </div>
+        </div>
+
+        <div
+          class="phase-banner"
+          :class="pvp.bannerAlertClass"
+          v-if="pvp.phase !== 'question' && pvp.phase !== 'reveal'"
+        >
+          <div class="banner-top-row">
+            <div class="banner-status-text">
+              <template v-if="pvp.phase === 'select'">
+                <div v-if="pvp.match.is_total_war" class="war-badge">
+                  🔥 ТОТАЛЬНАЯ ВОЙНА
+                </div>
+                <div v-else class="expansion-badge">🧭 ФАЗА ЭКСПАНСИИ</div>
+                <strong>
+                  <span v-if="isMyTurnToPick">⚔️ Ваш ход! Выберите цель</span>
+                  <span v-else>⏳ Ход соперника... Ожидайте</span>
+                </strong>
+              </template>
+              <template v-else-if="pvp.phase === 'announce'">
+                <strong>{{ pvp.announceTitle }}</strong>
+              </template>
+              <template v-else-if="pvp.phase === 'round_result'">
+                <strong>Итоги раунда</strong>
+              </template>
+            </div>
+
+            <div
+              class="map-timer-pill"
+              :class="{ urgent: pvp.timer <= 5 }"
+              v-if="pvp.phase === 'select' || pvp.phase === 'announce'"
+            >
+              <span class="hourglass-spin">⏳</span> {{ pvp.timer }}с
+            </div>
+          </div>
+
+          <div class="phase-hint" v-if="pvp.phase === 'select'">
+            <span v-if="pvp.myChoice && pvp.myChoice !== 'waiting_attacker'"
+              >Цель выбрана! Ожидание...</span
+            >
+            <span v-else-if="!isMyTurnToPick"
+              >Соперник выбирает территорию</span
+            >
+            <span v-else>Нажмите на подсвеченную клетку</span>
+          </div>
+          <div class="phase-hint" v-else-if="pvp.phase === 'announce'">
+            {{ pvp.announceSubtitle }}
+          </div>
+        </div>
+
+        <div
+          class="tactical-board-vertical"
+          v-if="pvp.phase === 'select' || pvp.phase === 'announce' || pvp.phase === 'round_result'"
+        >
+          <div
+            class="castle-node-v"
+            :class="[
+              enemyPlayerNum === 1 ? 'p1-castle' : 'p2-castle',
+              {
+                attackable: canAttackEnemyCastle,
+                selected: pvp.myChoice === enemyCastleKey,
+                'under-attack': pvp.highlightedTarget === enemyCastleKey
+              }
+            ]"
+            @click="selectTarget(enemyCastleKey)"
+          >
+            <span v-if="pvp.highlightedTarget === enemyCastleKey"
+              >🎯 ШТУРМ ЗАМКА!</span
+            >
+            <span v-else>🏯 Замок соперника</span>
+          </div>
+
+          <div
+            class="board-row"
+            v-for="(row, rIdx) in orientedBoardRows"
+            :key="rIdx"
+          >
+            <div
+              v-for="cellId in row"
+              :key="cellId"
+              class="hex-cell"
+              :class="getCellClass(cellId)"
+              @click="selectTarget(cellId)"
+            >
+              <span v-if="pvp.highlightedTarget === cellId">🎯</span>
+              <span v-else>{{ cellId }}</span>
+            </div>
+          </div>
+
+          <div
+            class="castle-node-v my-castle"
+            :class="[
+              myPlayerNum === 1 ? 'p1-castle' : 'p2-castle',
+              { 'under-attack': pvp.highlightedTarget === myCastleKey }
+            ]"
+          >
+            <span v-if="pvp.highlightedTarget === myCastleKey"
+              >🚨 ЗАЩИТА ЗАМКА!</span
+            >
+            <span v-else>🏯 Ваш замок</span>
+          </div>
+        </div>
+
+        <div
+          class="round-summary-card"
+          :class="{ 'explosion-banner': pvp.castleHitAnim }"
+          v-if="pvp.phase === 'round_result'"
+        >
+          <div class="explosion-icon" v-if="pvp.castleHitAnim">💥🔥💥</div>
+          <p>{{ pvp.roundSummaryText }}</p>
+        </div>
+
+        <div
+          class="question-card"
+          v-if="(pvp.phase === 'question' || pvp.phase === 'reveal') && pvp.activeQuestion"
+        >
+          <div class="question-module-header">
+            <div>
+              <div class="q-title-badge">{{ pvp.currentDuelTitle }}</div>
+              <div class="q-category no-bottom-margin">
+                {{ getCategoryName(pvp.activeQuestion.category) }}
+              </div>
+            </div>
+            <div
+              class="question-timer-box"
+              :class="{ urgent: pvp.timer <= 5 }"
+              v-if="pvp.phase === 'question'"
+            >
+              <span class="hourglass-spin">⏳</span>
+              <span>{{ pvp.timer }}с</span>
+            </div>
+          </div>
+
+          <h2 class="q-text">{{ pvp.activeQuestion.question }}</h2>
+
+          <div class="options-list" v-if="pvp.activeQuestion.type === 'choice'">
+            <button
+              v-for="opt in pvp.activeQuestion.options"
+              :key="opt"
+              class="option-btn"
+              :class="getPvpOptionClass(opt)"
+              :disabled="pvp.phase === 'reveal' || pvp.myAnswer !== null || pvp.isSpectator"
+              @click="submitPvpChoice(opt)"
+            >
+              {{ opt }}
+            </button>
+          </div>
+
+          <div v-else>
+            <div class="number-input-box" v-if="pvp.phase === 'question'">
+              <input
+                type="number"
+                v-model="pvp.myNumberInput"
+                placeholder="Точное число..."
+                :disabled="pvp.myAnswer !== null"
+              />
+              <button
+                class="submit-num-btn"
+                :disabled="pvp.myAnswer !== null || !pvp.myNumberInput"
+                @click="submitPvpNumber"
+              >
+                Удар!
+              </button>
+            </div>
+
+            <div
+              class="castle-duel-reveal"
+              v-if="pvp.phase === 'reveal' && pvp.castleRevealData"
+            >
+              <div class="true-answer-pill">
+                Правильный ответ:
+                <strong>{{ pvp.castleRevealData.trueNum }}</strong>
+              </div>
+              <div class="players-compare-grid">
+                <div
+                  class="compare-col"
+                  :class="{ winner: pvp.castleRevealData.winnerNum === 1 }"
+                >
+                  <div class="c-name">🔵 {{ pvp.p1Name }}</div>
+                  <div class="c-val">{{ pvp.castleRevealData.p1Val }}</div>
+                  <div class="c-time">{{ pvp.castleRevealData.p1Time }}</div>
+                </div>
+                <div
+                  class="compare-col"
+                  :class="{ winner: pvp.castleRevealData.winnerNum === 2 }"
+                >
+                  <div class="c-name">🔴 {{ pvp.p2Name }}</div>
+                  <div class="c-val">{{ pvp.castleRevealData.p2Val }}</div>
+                  <div class="c-time">{{ pvp.castleRevealData.p2Time }}</div>
+                </div>
+              </div>
+              <div
+                class="duel-winner-banner"
+                v-if="pvp.castleRevealData.winnerName"
+              >
+                <span class="winner-avatar"
+                  >{{ pvp.castleRevealData.winnerAvatar }}</span
+                >
+                <span
+                  >Победил в дуэли:
+                  <strong>{{ pvp.castleRevealData.winnerName }}</strong>!</span
+                >
+              </div>
+            </div>
+          </div>
+
+          <div class="waiting-opponent-answer" v-if="pvp.phase === 'question'">
+            <template v-if="pvp.isSpectator">
+              <span v-if="!pvp.spectatorSeenAnswer"
+                >👁️ Соперник обдумывает ответ...</span
+              >
+              <span v-else>Соперник выбрал вариант! Проверяем...</span>
+            </template>
+            <template v-else-if="pvp.myAnswer !== null">
+              Ответ принят ({{ (pvp.myAnswerTime / 1000).toFixed(2) }}с)! Ждем
+              соперника...
+            </template>
+          </div>
+          <div
+            class="waiting-opponent-answer reveal-done-text"
+            v-else-if="pvp.phase === 'reveal'"
+          >
+            {{ pvp.revealStatusText }}
+          </div>
+        </div>
+
+        <div class="bottom-self-zone">
+          <div class="combatant-bar self-bar">
+            <div class="combatant-meta">
+              <div class="combatant-avatar self">
+                {{ myPlayerNum === 1 ? '🔵' : '🔴' }}
+              </div>
+              <div>
+                <div class="combatant-name">{{ user.display_name }} (Вы)</div>
+                <div class="combatant-stats">
+                  Ур. {{ user.level }} • 🏆 {{ user.rating }}
+                </div>
+              </div>
+            </div>
+            <div class="castle-hp-pills">
+              <span v-for="n in 3" :key="n"
+                >{{ n <= myCastleHp ? '🏯' : '💥' }}</span
+              >
+            </div>
+          </div>
+
+          <div class="battle-control-actions">
+            <button
+              class="ctrl-btn draw-btn"
+              :disabled="pvp.drawOfferedByMe || hasIncomingDrawOffer"
+              @click="offerDraw"
+            >
+              <span v-if="pvp.drawOfferedByMe">🤝 Ничья предложена</span>
+              <span v-else>🤝 Предложить ничью</span>
+            </button>
+            <button class="ctrl-btn surrender-btn" @click="surrenderMatch">
+              🏳️ Сдаться
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ЭКРАН 6: ИТОГИ PvP-ДУЭЛИ -->
+      <section class="result-screen" v-if="screen === 'pvp_result'">
+        <div class="result-card">
+          <div class="result-big-icon">
+            <span v-if="pvp.isDraw">🤝</span>
+            <span v-else-if="pvp.iWon">🏆</span>
+            <span v-else>💀</span>
+          </div>
+          <h1>
+            <span v-if="pvp.isDraw">Боевая ничья!</span>
+            <span v-else-if="pvp.iWon">Победа в битве!</span>
+            <span v-else>Поражение</span>
+          </h1>
+          <p>{{ pvp.finishReasonText }}</p>
+          <p class="xp-earned">
+            <span v-if="pvp.isDraw">+25 XP • 0 🏆</span>
+            <span v-else-if="pvp.iWon">+50 XP • +25 🏆</span>
+            <span v-else>+15 XP • -15 🏆</span>
+          </p>
+          <button class="next-btn" @click="exitToHub">Вернуться к темам</button>
+        </div>
+      </section>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>
