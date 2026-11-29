@@ -1215,16 +1215,23 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(max(50px, var(--safe-top)) + 4px) 12px
-    calc(10px + var(--safe-bottom));
+  padding: calc(max(56px, var(--safe-top)) + 4px) 12px
+    calc(12px + var(--safe-bottom));
   background-color: #ebe2d3;
-  background-size: cover;
-  background-position: center center;
-  background-repeat: no-repeat;
   overflow: hidden;
   overscroll-behavior: none;
-  touch-action: none;
   z-index: 40;
+}
+
+.battle-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  pointer-events: none;
+  z-index: 0;
 }
 
 /* ВЕРХНЯЯ ЗОНА: ПРОФИЛЬ ВРАГА СПРАВА */
@@ -1232,17 +1239,18 @@ body {
   display: flex;
   justify-content: flex-end;
   align-items: flex-start;
-  z-index: 10;
+  position: relative;
+  z-index: 15;
 }
 
 /* КОМПАКТНЫЕ КАРТОЧКИ ПРОФИЛЕЙ У ЗАМКОВ */
 .combatant-card {
-  width: 158px;
-  background: rgba(251, 248, 242, 0.9);
+  width: 156px;
+  background: rgba(251, 248, 242, 0.92);
   backdrop-filter: blur(6px);
   border: 1.5px solid var(--border-ink-strong);
   border-radius: 14px;
-  padding: 6px 10px;
+  padding: 6px 9px 7px;
   box-shadow: 0 4px 14px rgba(30, 26, 24, 0.14);
 }
 
@@ -1290,13 +1298,15 @@ body {
   font-size: 10px;
   font-weight: 700;
   color: var(--ink-secondary);
-  margin: 1px 0 3px;
+  margin: 2px 0 3px;
 }
 
 .castle-hp-row {
   display: flex;
+  align-items: center;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.15;
 }
 
 .hp-orb.broken {
@@ -1306,14 +1316,15 @@ body {
 
 /* ЛЕНТА СТАТУСА ПОВЕРХ ФОНА */
 .scroll-status-ribbon {
-  background: rgba(251, 248, 242, 0.9);
+  position: relative;
+  background: rgba(251, 248, 242, 0.92);
   backdrop-filter: blur(6px);
   border: 1px solid var(--border-ink-strong);
   border-radius: 14px;
-  padding: 6px 12px;
+  padding: 6px 11px;
   margin-top: 4px;
   box-shadow: 0 3px 12px rgba(30, 26, 24, 0.1);
-  z-index: 10;
+  z-index: 15;
 }
 
 .scroll-status-ribbon.alert-attack {
@@ -1333,10 +1344,16 @@ body {
   gap: 8px;
 }
 
+.ribbon-text-block {
+  min-width: 0;
+  flex: 1;
+}
+
 .ribbon-title {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   color: var(--ink-primary);
+  line-height: 1.2;
 }
 
 .turn-badge {
@@ -1355,21 +1372,23 @@ body {
 }
 
 .phase-hint {
-  font-size: 11px;
+  font-size: 10.5px;
+  line-height: 1.25;
   color: var(--ink-secondary);
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .map-timer-pill,
 .question-timer-box {
   background: var(--gold-soft);
   border: 1px solid rgba(180, 123, 43, 0.4);
-  padding: 4px 10px;
+  padding: 4px 9px;
   border-radius: 99px;
   font-weight: 800;
   font-size: 12px;
   color: var(--ink-primary);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .map-timer-pill.urgent,
@@ -1397,6 +1416,7 @@ body {
    10. ЦЕНТРАЛЬНАЯ АРЕНА: 1 (ЗАМОК) — 2 — 3 — 2 — 1 (ЗАМОК)
    ========================================================= */
 .center-battlefield-area {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1411,7 +1431,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .shield-row {
@@ -1423,9 +1443,10 @@ body {
 /* ИНДИВИДУАЛЬНЫЕ КЛЕТКИ ЗАМКОВ (ВОСЬМИУГОЛЬНАЯ ЦИТАДЕЛЬ-ПЕЧАТЬ) */
 .castle-hex-cell {
   position: relative;
-  width: 102px;
-  height: 76px;
+  width: 98px;
+  height: 70px;
   border: none;
+  touch-action: manipulation;
   clip-path: polygon(
     28% 0%,
     72% 0%,
@@ -1481,7 +1502,7 @@ body {
 
 .castle-inner-frame {
   position: absolute;
-  inset: 5px;
+  inset: 4px;
   background: rgba(255, 255, 255, 0.32);
   clip-path: polygon(
     28% 0%,
@@ -1515,7 +1536,7 @@ body {
 }
 
 .castle-kamon {
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
   z-index: 1;
 }
@@ -1545,7 +1566,6 @@ body {
   text-shadow: none;
 }
 
-/* ДОСТУПНЫЙ ДЛЯ ШТУРМА ЗАМОК ВРАГА */
 .castle-hex-cell.available {
   cursor: pointer;
   filter: drop-shadow(0 0 12px rgba(250, 204, 21, 1));
@@ -1560,7 +1580,6 @@ body {
   transform: scale(0.95);
 }
 
-/* ВЫБРАННЫЙ / АТАКУЕМЫЙ ЗАМОК — ТОЛЬКО ЖЁЛТЫЙ */
 .castle-hex-cell.selected {
   transform: scale(1.08);
   background: #eab308;
@@ -1580,9 +1599,10 @@ body {
 /* ОБЫЧНЫЕ 7 ПРОВИНЦИЙ (ЗАОСТРЁННЫЕ САМУРАЙСКИЕ ЩИТЫ) */
 .province-shield {
   position: relative;
-  width: 82px;
-  height: 74px;
+  width: 80px;
+  height: 68px;
   border: none;
+  touch-action: manipulation;
   background: rgba(251, 248, 242, 0.88);
   backdrop-filter: blur(3px);
   color: var(--ink-primary);
@@ -1668,7 +1688,6 @@ body {
   text-align: center;
 }
 
-/* ВЛАДЕНИЕ: ГОЛУБОЙ КЛАН ИГРОКА */
 .province-shield.owner-self {
   background: rgba(35, 116, 171, 0.92);
   color: #ffffff;
@@ -1682,7 +1701,6 @@ body {
   background: rgba(255, 255, 255, 0.45);
 }
 
-/* ВЛАДЕНИЕ: ПУРПУРНЫЙ КЛАН ВРАГА */
 .province-shield.owner-enemy {
   background: rgba(124, 58, 237, 0.92);
   color: #ffffff;
@@ -1696,7 +1714,6 @@ body {
   background: rgba(255, 255, 255, 0.45);
 }
 
-/* ДОСТУПНАЯ ЦЕЛЬ ДЛЯ ВЫБОРА */
 .province-shield.available {
   cursor: pointer;
   filter: drop-shadow(0 0 9px rgba(234, 179, 8, 0.95));
@@ -1711,7 +1728,6 @@ body {
   transform: scale(0.95);
 }
 
-/* ВЫБРАННАЯ И АТАКУЕМАЯ ЦЕЛЬ — ТОЛЬКО ЖЁЛТЫЙ ЦВЕТ */
 .province-shield.selected,
 .province-shield.under-attack {
   transform: scale(1.09);
@@ -1740,38 +1756,45 @@ body {
   }
 }
 
-/* НИЖНЯЯ ЗОНА: ТОЛЬКО ПРОФИЛЬ ИГРОКА И КНОПКИ СЛЕВА */
+/* НИЖНЯЯ ЗОНА: ПРОФИЛЬ ИГРОКА И КНОПКИ В ОДНУ СТРОКУ */
 .battle-bottom-zone {
+  position: relative;
   display: flex;
   justify-content: flex-start;
   align-items: flex-end;
-  z-index: 10;
+  z-index: 25;
 }
 
 .self-side-column {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  width: 156px;
 }
 
 .battle-control-actions {
   display: flex;
-  gap: 6px;
-  width: 158px;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 5px;
+  width: 100%;
 }
 
 .ctrl-btn {
   flex: 1;
-  padding: 6px 6px;
+  min-width: 0;
+  padding: 6px 4px;
   border-radius: 10px;
   border: 1px solid var(--border-ink-strong);
-  background: rgba(251, 248, 242, 0.92);
+  background: rgba(251, 248, 242, 0.94);
   backdrop-filter: blur(4px);
   color: var(--ink-primary);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(30, 26, 24, 0.12);
+  touch-action: manipulation;
+  box-shadow: 0 2px 8px rgba(30, 26, 24, 0.14);
 }
 
 .ctrl-btn:disabled {
@@ -1811,10 +1834,10 @@ body {
   backdrop-filter: blur(6px);
   border: 1.5px solid #eab308;
   border-radius: 14px;
-  padding: 8px 14px;
-  margin-top: 8px;
+  padding: 7px 12px;
+  margin-top: 6px;
   text-align: center;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--ink-primary);
   box-shadow: var(--shadow-float);
@@ -1826,7 +1849,7 @@ body {
 }
 
 .explosion-icon {
-  font-size: 20px;
+  font-size: 18px;
   margin-bottom: 2px;
 }
 
@@ -1917,18 +1940,19 @@ body {
 }
 
 .draw-offer-banner {
+  position: relative;
   background: rgba(251, 248, 242, 0.95);
   backdrop-filter: blur(6px);
   border: 1.5px solid var(--clan-blue);
   border-radius: 12px;
-  padding: 8px 10px;
-  margin-top: 6px;
+  padding: 7px 10px;
+  margin-top: 4px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
-  z-index: 15;
+  z-index: 25;
 }
 
 .draw-offer-actions {
@@ -1943,6 +1967,7 @@ body {
   padding: 5px 10px;
   border-radius: 8px;
   font-weight: 700;
+  touch-action: manipulation;
 }
 
 .btn-decline-draw {
@@ -1952,6 +1977,7 @@ body {
   padding: 5px 10px;
   border-radius: 8px;
   font-weight: 700;
+  touch-action: manipulation;
 }
 
 .castle-hit-shake {
@@ -1972,115 +1998,4 @@ body {
   75% {
     transform: translateX(-4px);
   }
-}
-
-/* =========================================================
-   11. ОБНОВЛЕНИЯ ПОЛЯ БОЯ (v8: ФОН, САКУРА, ФИКС-ВЫСОТА, КНОПКИ)
-   ========================================================= */
-.battle-bg-img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.sakura-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.sakura-petal {
-  position: absolute;
-  top: -18px;
-  background: radial-gradient(circle at 30% 30%, #ffe4ec, #f99bb2);
-  border-radius: 150% 0 150% 0;
-  opacity: 0.85;
-  animation: sakuraFall linear infinite;
-  will-change: transform;
-}
-
-@keyframes sakuraFall {
-  0% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate3d(var(--drift, 45px), 108dvh, 0) rotate(360deg);
-    opacity: 0.15;
-  }
-}
-
-.battle-top-zone,
-.scroll-status-ribbon,
-.center-battlefield-area,
-.battle-bottom-zone {
-  position: relative;
-  z-index: 10;
-}
-
-.scroll-status-ribbon {
-  height: 62px;
-  min-height: 62px;
-  max-height: 62px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.scroll-status-ribbon.is-hidden-ribbon {
-  visibility: hidden;
-}
-
-.ribbon-title,
-.phase-hint {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.draw-offer-banner {
-  position: absolute;
-  top: calc(max(50px, var(--safe-top)) + 56px);
-  left: 12px;
-  right: 12px;
-  z-index: 25;
-  margin-top: 0;
-}
-
-.round-summary-card {
-  position: absolute;
-  bottom: 8px;
-  left: 12px;
-  right: 12px;
-  z-index: 25;
-  margin-top: 0;
-}
-
-.battle-bottom-zone {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 10px;
-}
-
-.battle-control-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 146px;
-}
-
-.ctrl-btn {
-  width: 100%;
-  padding: 11px 12px;
-  font-size: 13px;
-  border-radius: 12px;
 }
