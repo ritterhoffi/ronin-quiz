@@ -448,16 +448,13 @@ createApp({
       neighbors.forEach((target) => {
         if (target === "castle_1" || target === "castle_2") {
           const targetCastleOwner = target === "castle_1" ? 1 : 2;
-          if (targetCastleOwner === enemyNum && this.isMyTurnToAttack) {
+          if (targetCastleOwner === enemyNum) {
             targets.push(target);
           }
         } else {
           const cell = board.find((c) => c.id === target);
-          if (!cell) return;
-          if (this.isMyTurnToAttack) {
-            if (cell.owner !== myNum) targets.push(target);
-          } else {
-            if (cell.owner === 0) targets.push(target);
+          if (cell && cell.owner !== myNum) {
+            targets.push(target);
           }
         }
       });
