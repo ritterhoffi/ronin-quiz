@@ -24,6 +24,15 @@ const BOARD_GRAPH = {
   castle_2: [6, 7],
 };
 
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 // Короткие названия 7 провинций для щитов на поле боя
 const PROVINCE_NAMES = {
   1: "Тотоми",
@@ -125,6 +134,14 @@ createApp({
   data() {
     return {
       screen: "hub",
+      sakuraPetals: Array.from({ length: 16 }, (_, i) => ({
+        id: i,
+        left: `${Math.random() * 100}%`,
+        size: `${8 + Math.random() * 7}px`,
+        duration: `${7 + Math.random() * 6}s`,
+        delay: `${-Math.random() * 10}s`,
+        drift: `${(Math.random() - 0.5) * 90}px`,
+      })),
       tgAvatarUrl: null,
       showNickModal: false,
       nickInput: "",
@@ -742,6 +759,11 @@ createApp({
       }
 
       selected.sort((a, b) => (a.difficulty || 1) - (b.difficulty || 1));
+      selected = selected.map((q) =>
+        q.type === "choice" && Array.isArray(q.options)
+          ? { ...q, options: shuffleArray(q.options) }
+          : q,
+      );
 
       this.solo = {
         subtopicName: subObj.name,
@@ -1050,6 +1072,36 @@ createApp({
       clearTimeout(this.pvp.safetyTimeout);
     },
 
+    getAvailableTargetsFor(match, playerNum) {
+      const board = match.board_state || [];
+      const enemyNum = playerNum === 1 ? 2 : 1;
+      const myNodes = [playerNum === 1 ? "castle_1" : "castle_2"];
+      board.forEach((c) => {
+        if (c.owner === playerNum) myNodes.push(c.id);
+      });
+
+      const neighbors = new Set();
+      myNodes.forEach((node) => {
+        (BOARD_GRAPH[node] || []).forEach((n) => neighbors.add(n));
+      });
+
+      const targets = [];
+      neighbors.forEach((target) => {
+        if (target === "castle_1" || target === "castle_2") {
+          if ((target === "castle_1" ? 1 : 2) === enemyNum) {
+            targets.push(target);
+          }
+        } else {
+          const cell = board.find((c) => c.id === target);
+          if (cell && cell.owner !== playerNum) {
+            targets.push(target);
+          }
+        }
+      });
+
+      return targets;
+    },
+
     startSelectPhase() {
       this.clearAllTimers();
       this.pvp.phase = "select";
@@ -1087,6 +1139,35 @@ createApp({
           }
         }
       }, 1000);
+
+      if (this.myPlayerNum === 1) {
+        this.pvp.safetyTimeout = setTimeout(async () => {
+          if (this.pvp.phase === "select" && !this.pvp.isProcessingRound) {
+            const { data: fresh } = await supabaseClient
+              .from("matches")
+              .select("*")
+              .eq("id", this.pvp.match.id)
+              .single();
+            const r = fresh?.current_round || {};
+            if (fresh && fresh.status === "active" && r.phase === "select") {
+              const attackerIsP1 =
+                Number(fresh.attacker_id) === Number(fresh.player1_id);
+              let choice = attackerIsP1 ? r.p1_choice : r.p2_choice;
+              if (!choice) {
+                const valid = this.getAvailableTargetsFor(
+                  fresh,
+                  attackerIsP1 ? 1 : 2,
+                );
+                choice = valid[Math.floor(Math.random() * valid.length)];
+              }
+              if (choice) {
+                this.pvp.isProcessingRound = true;
+                await this.prepareQuestionRound(fresh, r, attackerIsP1, choice);
+              }
+            }
+          }
+        }, 21800);
+      }
     },
 
     getCellOwner(cellId) {
@@ -1544,14 +1625,19 @@ createApp({
       if (!data || data.length === 0)
         return { question: null, resetUsed: false };
 
+      const formatQ = (q) =>
+        q && q.type === "choice" && Array.isArray(q.options)
+          ? { ...q, options: shuffleArray(q.options) }
+          : q;
+
       const unused = data.filter((q) => !usedIds.includes(q.id));
       if (unused.length > 0) {
         const picked = unused[Math.floor(Math.random() * unused.length)];
-        return { question: picked, resetUsed: false };
+        return { question: formatQ(picked), resetUsed: false };
       }
 
       const picked = data[Math.floor(Math.random() * data.length)];
-      return { question: picked, resetUsed: true };
+      return { question: formatQ(picked), resetUsed: true };
     },
 
     async prepareQuestionRound(match, round, attackerIsP1, attackerChoice) {

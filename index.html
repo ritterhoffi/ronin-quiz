@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="style.css?v=7" />
+    <link rel="stylesheet" href="style.css?v=8" />
   </head>
   <body>
     <div
@@ -490,10 +490,29 @@
       <section
         class="pvp-battle"
         :class="{ 'castle-hit-shake': pvp.castleHitAnim }"
-        :style="{ backgroundImage: `url('./battle-bg.jpg')` }"
         v-if="screen === 'pvp_battle' && pvp.match"
       >
-        <!-- ВЕРХНЯЯ ЗОНА: ТОЛЬКО ПРОФИЛЬ ВРАГА СПРАВА -->
+        <!-- Надёжный слой фона для WebView Telegram -->
+        <img src="battle-bg.jpg?v=8" alt="" class="battle-bg-img" />
+
+        <!-- Падающие лепестки сакуры (под интерфейсом, пропускают клики) -->
+        <div class="sakura-layer" aria-hidden="true">
+          <span
+            v-for="petal in sakuraPetals"
+            :key="petal.id"
+            class="sakura-petal"
+            :style="{
+              left: petal.left,
+              width: petal.size,
+              height: petal.size,
+              animationDuration: petal.duration,
+              animationDelay: petal.delay,
+              '--drift': petal.drift
+            }"
+          ></span>
+        </div>
+
+        <!-- ВЕРХНЯЯ ЗОНА: ПРОФИЛЬ ВРАГА СПРАВА (без HP замков) -->
         <div class="battle-top-zone">
           <div class="combatant-card enemy-card">
             <div class="combatant-head">
@@ -502,15 +521,6 @@
             </div>
             <div class="combatant-stats">
               Ур. {{ enemyLevel }} • 🏆 {{ enemyRating }}
-            </div>
-            <div class="castle-hp-row">
-              <span
-                v-for="n in 3"
-                :key="n"
-                class="hp-orb"
-                :class="n <= enemyCastleHp ? 'alive-purple' : 'broken'"
-                >{{ n <= enemyCastleHp ? '🏯' : '💥' }}</span
-              >
             </div>
           </div>
         </div>
@@ -528,11 +538,10 @@
           </div>
         </div>
 
-        <!-- ЛЕНТА СТАТУСА ХОДА И ТАЙМЕРА ПОВЕРХ ФОНА -->
+        <!-- ЛЕНТА СТАТУСА ХОДА И ТАЙМЕРА ПОВЕРХ ФОНА (фиксированная высота) -->
         <div
           class="scroll-status-ribbon"
-          :class="pvp.bannerAlertClass"
-          v-if="pvp.phase !== 'question' && pvp.phase !== 'reveal'"
+          :class="[pvp.bannerAlertClass, { 'is-hidden-ribbon': pvp.phase === 'question' || pvp.phase === 'reveal' }]"
         >
           <div class="ribbon-main-row">
             <div class="ribbon-text-block">
@@ -686,40 +695,29 @@
           </div>
         </div>
 
-        <!-- НИЖНЯЯ ЗОНА: ТОЛЬКО ПРОФИЛЬ ИГРОКА И КНОПКИ СЛЕВА -->
+        <!-- НИЖНЯЯ ЗОНА: КНОПКИ СТОЛБИКОМ СЛЕВА, ПРОФИЛЬ ИГРОКА СПРАВА -->
         <div class="battle-bottom-zone">
-          <div class="self-side-column">
-            <div class="combatant-card self-card">
-              <div class="combatant-head">
-                <span class="clan-dot blue-dot"></span>
-                <span class="combatant-name">{{ user.display_name }}</span>
-              </div>
-              <div class="combatant-stats">
-                Ур. {{ user.level }} • 🏆 {{ user.rating }}
-              </div>
-              <div class="castle-hp-row">
-                <span
-                  v-for="n in 3"
-                  :key="n"
-                  class="hp-orb"
-                  :class="n <= myCastleHp ? 'alive-blue' : 'broken'"
-                  >{{ n <= myCastleHp ? '🏯' : '💥' }}</span
-                >
-              </div>
-            </div>
+          <div class="battle-control-actions">
+            <button
+              class="ctrl-btn draw-btn"
+              :disabled="pvp.drawOfferedByMe || hasIncomingDrawOffer"
+              @click="offerDraw"
+            >
+              <span v-if="pvp.drawOfferedByMe">🤝 Предложена</span>
+              <span v-else>🤝 Ничья</span>
+            </button>
+            <button class="ctrl-btn surrender-btn" @click="surrenderMatch">
+              🏳️ Сдаться
+            </button>
+          </div>
 
-            <div class="battle-control-actions">
-              <button
-                class="ctrl-btn draw-btn"
-                :disabled="pvp.drawOfferedByMe || hasIncomingDrawOffer"
-                @click="offerDraw"
-              >
-                <span v-if="pvp.drawOfferedByMe">🤝 Предложена</span>
-                <span v-else>🤝 Ничья</span>
-              </button>
-              <button class="ctrl-btn surrender-btn" @click="surrenderMatch">
-                🏳️ Сдаться
-              </button>
+          <div class="combatant-card self-card">
+            <div class="combatant-head">
+              <span class="clan-dot blue-dot"></span>
+              <span class="combatant-name">{{ user.display_name }}</span>
+            </div>
+            <div class="combatant-stats">
+              Ур. {{ user.level }} • 🏆 {{ user.rating }}
             </div>
           </div>
         </div>
@@ -874,7 +872,7 @@
       </section>
     </div>
 
-    <script src="config.js?v=7"></script>
-    <script src="game.js?v=7"></script>
+    <script src="config.js?v=8"></script>
+    <script src="game.js?v=8"></script>
   </body>
 </html>
