@@ -114,7 +114,7 @@ const SUBTOPICS_BY_CATEGORY = {
     "История компьютеров",
     "Искусственный интеллект",
     "Космонавтика и ракеты",
-    "Роботехника и механика",
+    "Робототехника и механика",
     "Интернет и кибербезопасность",
     "Энергетика будущего",
     "Великие изобретения",
@@ -410,22 +410,9 @@ createApp({
         Number(this.pvp.match?.attacker_id) === Number(this.user.telegram_id)
       );
     },
-    isTotalWarActive() {
-      if (!this.pvp.match) return false;
-      if (this.pvp.match.is_total_war) return true;
-      return (this.pvp.match.board_state || []).every((c) => c.owner !== 0);
-    },
     isMyTurnToPick() {
       if (!this.pvp.match || this.pvp.phase !== "select") return false;
-      const round = this.pvp.match.current_round || {};
-      const totalWar = this.isTotalWarActive;
-
-      if (totalWar) return this.isMyTurnToAttack;
-
-      const step = round.turn_step || "attacker_pick";
-      return step === "attacker_pick"
-        ? this.isMyTurnToAttack
-        : !this.isMyTurnToAttack;
+      return this.isMyTurnToAttack;
     },
     availableTargets() {
       if (!this.isMyTurnToPick) return [];
@@ -1283,58 +1270,14 @@ createApp({
         const attackerIsP1 =
           Number(match.attacker_id) === Number(match.player1_id);
         const attackerChoice = attackerIsP1 ? round.p1_choice : round.p2_choice;
-        const defenderChoice = attackerIsP1 ? round.p2_choice : round.p1_choice;
-        const totalWar =
-          match.is_total_war || match.board_state.every((c) => c.owner !== 0);
-        const step = round.turn_step || "attacker_pick";
 
-        if (step === "attacker_pick" && attackerChoice) {
-          let attackedEnemy = false;
-          if (attackerChoice === "castle_1" || attackerChoice === "castle_2") {
-            attackedEnemy = true;
-          } else if (typeof attackerChoice === "number") {
-            const targetCell = match.board_state.find(
-              (c) => c.id === attackerChoice,
-            );
-            const defenderNum = attackerIsP1 ? 2 : 1;
-            if (targetCell && targetCell.owner === defenderNum) {
-              attackedEnemy = true;
-            }
-          }
-
-          if (totalWar || attackedEnemy) {
-            this.pvp.isProcessingRound = true;
-            await this.prepareQuestionRound(
-              match,
-              round,
-              totalWar,
-              attackerIsP1,
-              attackerChoice,
-              null,
-            );
-          } else {
-            this.pvp.isProcessingRound = true;
-            await supabaseClient
-              .from("matches")
-              .update({
-                current_round: { ...round, turn_step: "defender_pick" },
-              })
-              .eq("id", match.id);
-            this.pvp.isProcessingRound = false;
-          }
-        } else if (
-          step === "defender_pick" &&
-          attackerChoice &&
-          defenderChoice
-        ) {
+        if (attackerChoice) {
           this.pvp.isProcessingRound = true;
           await this.prepareQuestionRound(
             match,
             round,
-            false,
             attackerIsP1,
             attackerChoice,
-            defenderChoice,
           );
         }
       }
@@ -1383,13 +1326,7 @@ createApp({
           ? this.getProvinceName(round.target_cell)
           : "";
 
-        if (round.conflict_type === "split") {
-          this.pvp.isSpectator = false;
-          this.pvp.bannerAlertClass = "";
-          this.pvp.currentDuelTitle = "🧭 Захват нейтральной провинции!";
-          this.pvp.activeQuestion =
-            this.myPlayerNum === 1 ? round.q1 : round.q2;
-        } else if (round.conflict_type === "solo_neutral") {
+        if (round.conflict_type === "solo_neutral") {
           this.pvp.isSpectator = !attackerIsMe;
           this.pvp.bannerAlertClass = attackerIsMe ? "alert-attack" : "";
           this.pvp.currentDuelTitle = attackerIsMe
@@ -1407,18 +1344,12 @@ createApp({
           this.pvp.activeQuestion = round.q_shared;
         } else {
           this.pvp.isSpectator = false;
-          this.pvp.bannerAlertClass =
-            round.conflict_type === "duel_attack"
-              ? attackerIsMe
-                ? "alert-attack"
-                : "alert-defense"
-              : "alert-attack";
-          this.pvp.currentDuelTitle =
-            round.conflict_type === "duel_attack"
-              ? attackerIsMe
-                ? `⚔️ АТАКА НА ${provName.toUpperCase()}`
-                : `🛡️ ЗАЩИТА ${provName.toUpperCase()}`
-              : `⚡ БИТВА ЗА ${provName.toUpperCase()}!`;
+          this.pvp.bannerAlertClass = attackerIsMe
+            ? "alert-attack"
+            : "alert-defense";
+          this.pvp.currentDuelTitle = attackerIsMe
+            ? `⚔️ АТАКА НА ${provName.toUpperCase()}`
+            : `🛡️ ЗАЩИТА ${provName.toUpperCase()}`;
           this.pvp.activeQuestion = round.q_shared;
         }
 
@@ -1571,14 +1502,7 @@ createApp({
         ? this.getProvinceName(round.target_cell)
         : "";
 
-      if (round.conflict_type === "split") {
-        const myTarget =
-          this.myPlayerNum === 1 ? round.p1_choice : round.p2_choice;
-        this.pvp.highlightedTarget = myTarget;
-        this.pvp.bannerAlertClass = "";
-        this.pvp.announceTitle = `🧭 Поход в провинцию ${this.getProvinceName(myTarget)}`;
-        this.pvp.announceSubtitle = "Соперник выбрал другую свободную землю";
-      } else if (round.conflict_type === "solo_neutral") {
+      if (round.conflict_type === "solo_neutral") {
         this.pvp.highlightedTarget = attackerIsMe ? round.target_cell : null;
         this.pvp.bannerAlertClass = attackerIsMe ? "alert-attack" : "";
         this.pvp.announceTitle = attackerIsMe
@@ -1597,7 +1521,7 @@ createApp({
           : "🚨 ТРЕВОГА! СОПЕРНИК НАПАЛ НА ВАШ ЗАМОК!";
         this.pvp.announceSubtitle =
           "Победит тот, кто ответит точнее (а при равенстве — быстрее)!";
-      } else if (round.conflict_type === "duel_attack") {
+      } else {
         this.pvp.highlightedTarget = round.target_cell;
         this.pvp.bannerAlertClass = attackerIsMe
           ? "alert-attack"
@@ -1606,13 +1530,7 @@ createApp({
           ? `⚔️ ВЫ НАПАЛИ НА ПРОВИНЦИЮ ${provName}!`
           : `🛡️ ЗАЩИТА! СОПЕРНИК АТАКУЕТ ${provName}!`;
         this.pvp.announceSubtitle =
-          "Начинается Тотальная война! Победит быстрейший!";
-      } else {
-        this.pvp.highlightedTarget = round.target_cell;
-        this.pvp.bannerAlertClass = "alert-attack";
-        this.pvp.announceTitle = `⚡ СТОЛКНОВЕНИЕ В ПРОВИНЦИИ ${provName}!`;
-        this.pvp.announceSubtitle =
-          "Оба выбрали одну цель! Начинается Тотальная война!";
+          "Дуэль на скорость! Кто ответит быстрее и вернее — заберёт землю!";
       }
     },
 
@@ -1636,14 +1554,7 @@ createApp({
       return { question: picked, resetUsed: true };
     },
 
-    async prepareQuestionRound(
-      match,
-      round,
-      totalWar,
-      attackerIsP1,
-      attackerChoice,
-      defenderChoice,
-    ) {
+    async prepareQuestionRound(match, round, attackerIsP1, attackerChoice) {
       const cats = match.allowed_categories;
       let usedIds = [...(round.used_question_ids || [])];
 
@@ -1651,6 +1562,7 @@ createApp({
         ...(round.draw_offer_by ? { draw_offer_by: round.draw_offer_by } : {}),
       };
 
+      // 1. Штурм замка соперника
       if (attackerChoice === "castle_1" || attackerChoice === "castle_2") {
         const { question: qShared, resetUsed } = await this.getUniqueQuestion(
           cats,
@@ -1663,7 +1575,6 @@ createApp({
         await supabaseClient
           .from("matches")
           .update({
-            is_total_war: true,
             current_round: {
               ...baseRound,
               used_question_ids: usedIds,
@@ -1682,6 +1593,7 @@ createApp({
       );
       const defenderNum = attackerIsP1 ? 2 : 1;
 
+      // 2. Атака на провинцию соперника (дуэль на скорость)
       if (targetCellObj && targetCellObj.owner === defenderNum) {
         const { question: qShared, resetUsed } = await this.getUniqueQuestion(
           cats,
@@ -1694,14 +1606,12 @@ createApp({
         await supabaseClient
           .from("matches")
           .update({
-            is_total_war: true,
             current_round: {
               ...baseRound,
               used_question_ids: usedIds,
               phase: "announce",
               conflict_type: "duel_attack",
               target_cell: attackerChoice,
-              triggered_total_war: !totalWar,
               q_shared: qShared,
             },
           })
@@ -1709,67 +1619,14 @@ createApp({
         return;
       }
 
-      if (totalWar) {
-        const { question: qShared, resetUsed } = await this.getUniqueQuestion(
-          cats,
-          "choice",
-          usedIds,
-        );
-        if (resetUsed) usedIds = [];
-        if (qShared?.id) usedIds.push(qShared.id);
-
-        await supabaseClient
-          .from("matches")
-          .update({
-            current_round: {
-              ...baseRound,
-              used_question_ids: usedIds,
-              phase: "announce",
-              conflict_type: "solo_neutral",
-              target_cell: attackerChoice,
-              q_shared: qShared,
-            },
-          })
-          .eq("id", match.id);
-        return;
-      }
-
-      if (round.p1_choice === round.p2_choice) {
-        const { question: qShared, resetUsed } = await this.getUniqueQuestion(
-          cats,
-          "choice",
-          usedIds,
-        );
-        if (resetUsed) usedIds = [];
-        if (qShared?.id) usedIds.push(qShared.id);
-
-        await supabaseClient
-          .from("matches")
-          .update({
-            is_total_war: true,
-            current_round: {
-              ...baseRound,
-              used_question_ids: usedIds,
-              phase: "announce",
-              conflict_type: "duel_neutral",
-              target_cell: round.p1_choice,
-              triggered_total_war: true,
-              q_shared: qShared,
-            },
-          })
-          .eq("id", match.id);
-        return;
-      }
-
-      const res1 = await this.getUniqueQuestion(cats, "choice", usedIds);
-      if (res1.resetUsed) usedIds = [];
-      if (res1.question?.id) usedIds.push(res1.question.id);
-
-      const res2 = await this.getUniqueQuestion(cats, "choice", usedIds);
-      if (res2.resetUsed) {
-        usedIds = res1.question?.id ? [res1.question.id] : [];
-      }
-      if (res2.question?.id) usedIds.push(res2.question.id);
+      // 3. Захват нейтральной провинции (отвечает только активный игрок, второй наблюдает)
+      const { question: qShared, resetUsed } = await this.getUniqueQuestion(
+        cats,
+        "choice",
+        usedIds,
+      );
+      if (resetUsed) usedIds = [];
+      if (qShared?.id) usedIds.push(qShared.id);
 
       await supabaseClient
         .from("matches")
@@ -1778,11 +1635,9 @@ createApp({
             ...baseRound,
             used_question_ids: usedIds,
             phase: "announce",
-            conflict_type: "split",
-            p1_choice: round.p1_choice,
-            p2_choice: round.p2_choice,
-            q1: res1.question,
-            q2: res2.question,
+            conflict_type: "solo_neutral",
+            target_cell: attackerChoice,
+            q_shared: qShared,
           },
         })
         .eq("id", match.id);
@@ -1942,21 +1797,7 @@ createApp({
         ? this.getProvinceName(round.target_cell)
         : "";
 
-      if (round.conflict_type === "split") {
-        const p1Ok = round.p1_answer === round.q1.correct_answer;
-        const p2Ok = round.p2_answer === round.q2.correct_answer;
-        if (p1Ok && round.p1_choice) {
-          board = board.map((c) =>
-            c.id === round.p1_choice ? { ...c, owner: 1 } : c,
-          );
-        }
-        if (p2Ok && round.p2_choice) {
-          board = board.map((c) =>
-            c.id === round.p2_choice ? { ...c, owner: 2 } : c,
-          );
-        }
-        summary = `${this.pvp.p1Name}: ${p1Ok ? "провинция захвачена!" : "ошибка."} | ${this.pvp.p2Name}: ${p2Ok ? "провинция захвачена!" : "ошибка."}`;
-      } else if (round.conflict_type === "solo_neutral") {
+      if (round.conflict_type === "solo_neutral") {
         const attackerIsP1 =
           Number(match.attacker_id) === Number(match.player1_id);
         const attackerAns = attackerIsP1 ? round.p1_answer : round.p2_answer;
@@ -1972,10 +1813,7 @@ createApp({
         } else {
           summary = `${attackerName} ошибается — провинция ${provName} осталась свободной.`;
         }
-      } else if (
-        round.conflict_type === "duel_neutral" ||
-        round.conflict_type === "duel_attack"
-      ) {
+      } else if (round.conflict_type === "duel_attack") {
         const correct = round.q_shared.correct_answer;
         const p1Ok = round.p1_answer === correct;
         const p2Ok = round.p2_answer === correct;
@@ -1996,10 +1834,6 @@ createApp({
           summary = `Провинцию ${provName} забирает ${winnerName}!`;
         } else {
           summary = `Оба ошиблись! Провинция ${provName} осталась за прежним кланом.`;
-        }
-
-        if (round.triggered_total_war) {
-          summary += " 🔥 Начинается Тотальная война!";
         }
       } else if (round.conflict_type === "castle") {
         const trueNum = Number(round.q_shared.correct_answer);

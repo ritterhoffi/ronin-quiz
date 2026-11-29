@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="style.css?v=6" />
+    <link rel="stylesheet" href="style.css?v=7" />
   </head>
   <body>
     <div
@@ -490,33 +490,11 @@
       <section
         class="pvp-battle"
         :class="{ 'castle-hit-shake': pvp.castleHitAnim }"
-        :style="{ backgroundImage: `url('./battle-bg.jpg')` }"
+        :style="{ backgroundImage: `url('./battle-bg.jpg?v=7')` }"
         v-if="screen === 'pvp_battle' && pvp.match"
       >
-        <!-- ВЕРХНЯЯ ЗОНА: КНОПКА ЗАМКА ВРАГА СЛЕВА + ПРОФИЛЬ ВРАГА СПРАВА -->
+        <!-- ВЕРХНЯЯ ЗОНА: ТОЛЬКО ПРОФИЛЬ ВРАГА СПРАВА -->
         <div class="battle-top-zone">
-          <button
-            type="button"
-            class="castle-btn enemy-castle-btn"
-            :disabled="!canAttackEnemyCastle"
-            :class="{
-              attackable: canAttackEnemyCastle,
-              selected: pvp.myChoice === enemyCastleKey || pvp.highlightedTarget === enemyCastleKey
-            }"
-            @click="selectTarget(enemyCastleKey)"
-          >
-            <span class="castle-btn-icon"
-              >{{ canAttackEnemyCastle ? '🎯' : '🏯' }}</span
-            >
-            <span class="castle-btn-text">
-              <strong
-                >{{ canAttackEnemyCastle ? 'ШТУРМ ЗАМКА' : 'Пурпурный замок'
-                }}</strong
-              >
-              <small v-if="canAttackEnemyCastle">Нажмите для атаки</small>
-            </span>
-          </button>
-
           <div class="combatant-card enemy-card">
             <div class="combatant-head">
               <span class="clan-dot purple-dot"></span>
@@ -559,13 +537,17 @@
           <div class="ribbon-main-row">
             <div class="ribbon-text-block">
               <template v-if="pvp.phase === 'select'">
-                <span v-if="pvp.match.is_total_war" class="war-badge"
-                  >🔥 ТОТАЛЬНАЯ ВОЙНА</span
+                <span
+                  class="turn-badge"
+                  :class="isMyTurnToPick ? 'my-turn' : 'enemy-turn'"
                 >
-                <span v-else class="expansion-badge">🧭 ФАЗА ЭКСПАНСИИ</span>
+                  {{ isMyTurnToPick ? '⚔️ ВАШ ХОД' : '⏳ ХОД СОПЕРНИКА' }}
+                </span>
                 <div class="ribbon-title">
-                  <span v-if="isMyTurnToPick">⚔️ Ваш ход! Выберите цель</span>
-                  <span v-else>⏳ Ход соперника...</span>
+                  <span v-if="isMyTurnToPick"
+                    >Выберите провинцию или замок</span
+                  >
+                  <span v-else>{{ enemyDisplayName }} выбирает цель...</span>
                 </div>
               </template>
               <template v-else-if="pvp.phase === 'announce'">
@@ -587,24 +569,53 @@
 
           <div class="phase-hint" v-if="pvp.phase === 'select'">
             <span v-if="pvp.myChoice && pvp.myChoice !== 'waiting_attacker'"
-              >Цель выбрана! Ожидание соперника...</span
+              >Цель выбрана! Начинаем сражение...</span
             >
             <span v-else-if="!isMyTurnToPick"
-              >Соперник определяет направление удара</span
+              >Ожидайте завершения хода противника</span
             >
-            <span v-else>Нажмите на подсвеченную провинцию или замок</span>
+            <span v-else>Нажмите на любую подсвеченную клетку</span>
           </div>
           <div class="phase-hint" v-else-if="pvp.phase === 'announce'">
             {{ pvp.announceSubtitle }}
           </div>
         </div>
 
-        <!-- ЦЕНТРАЛЬНОЕ ПОЛЕ БОЯ: 7 ЩИТОВ ПРОВИНЦИЙ ПОВЕРХ ФОНА БЕЗ ОКНА -->
+        <!-- ЦЕНТРАЛЬНОЕ ПОЛЕ БОЯ: 1 (ЗАМОК) — 2 — 3 — 2 — 1 (ЗАМОК) -->
         <div class="center-battlefield-area">
           <div
             class="shields-board"
             v-if="pvp.phase === 'select' || pvp.phase === 'announce' || pvp.phase === 'round_result'"
           >
+            <!-- РЯД 1: ИНДИВИДУАЛЬНАЯ КЛЕТКА ЗАМКА ВРАГА -->
+            <div class="shield-row castle-row">
+              <button
+                type="button"
+                class="castle-hex-cell enemy-castle-cell"
+                :disabled="!canAttackEnemyCastle"
+                :class="{
+                  available: canAttackEnemyCastle,
+                  selected: pvp.myChoice === enemyCastleKey || pvp.highlightedTarget === enemyCastleKey
+                }"
+                @click="selectTarget(enemyCastleKey)"
+              >
+                <span class="castle-inner-frame"></span>
+                <span class="castle-kamon">
+                  {{ pvp.highlightedTarget === enemyCastleKey ? '🎯' : '⚜️' }}
+                </span>
+                <span class="castle-label">Цитадель</span>
+                <span class="castle-hp-dots">
+                  <i
+                    v-for="n in 3"
+                    :key="n"
+                    :class="n <= enemyCastleHp ? 'active' : 'lost'"
+                    >◆</i
+                  >
+                </span>
+              </button>
+            </div>
+
+            <!-- РЯДЫ 2–4: 7 ПРОВИНЦИЙ (2-3-2) -->
             <div
               class="shield-row"
               v-for="(row, rIdx) in orientedBoardRows"
@@ -638,6 +649,30 @@
                 <span class="shield-name">{{ getProvinceName(cellId) }}</span>
               </button>
             </div>
+
+            <!-- РЯД 5: ИНДИВИДУАЛЬНАЯ КЛЕТКА ВАШЕГО ЗАМКА -->
+            <div class="shield-row castle-row">
+              <div
+                class="castle-hex-cell self-castle-cell"
+                :class="{
+                  selected: pvp.highlightedTarget === myCastleKey
+                }"
+              >
+                <span class="castle-inner-frame"></span>
+                <span class="castle-kamon">
+                  {{ pvp.highlightedTarget === myCastleKey ? '🛡️' : '💠' }}
+                </span>
+                <span class="castle-label">Ваш замок</span>
+                <span class="castle-hp-dots">
+                  <i
+                    v-for="n in 3"
+                    :key="n"
+                    :class="n <= myCastleHp ? 'active' : 'lost'"
+                    >◆</i
+                  >
+                </span>
+              </div>
+            </div>
           </div>
 
           <!-- ИТОГ РАУНДА ПОВЕРХ КАРТЫ -->
@@ -651,7 +686,7 @@
           </div>
         </div>
 
-        <!-- НИЖНЯЯ ЗОНА: ПРОФИЛЬ ИГРОКА СЛЕВА + КНОПКА ВАШЕГО ЗАМКА СПРАВА -->
+        <!-- НИЖНЯЯ ЗОНА: ТОЛЬКО ПРОФИЛЬ ИГРОКА И КНОПКИ СЛЕВА -->
         <div class="battle-bottom-zone">
           <div class="self-side-column">
             <div class="combatant-card self-card">
@@ -686,21 +721,6 @@
                 🏳️ Сдаться
               </button>
             </div>
-          </div>
-
-          <div
-            class="castle-btn self-castle-btn"
-            :class="{ 'under-defense': pvp.highlightedTarget === myCastleKey }"
-          >
-            <span class="castle-btn-icon"
-              >{{ pvp.highlightedTarget === myCastleKey ? '🚨' : '🏯' }}</span
-            >
-            <span class="castle-btn-text">
-              <strong
-                >{{ pvp.highlightedTarget === myCastleKey ? 'ЗАЩИТА ЗАМКА!' :
-                'Лазурный замок' }}</strong
-              >
-            </span>
           </div>
         </div>
 
@@ -854,7 +874,7 @@
       </section>
     </div>
 
-    <script src="config.js?v=6"></script>
-    <script src="game.js?v=6"></script>
+    <script src="config.js?v=7"></script>
+    <script src="game.js?v=7"></script>
   </body>
 </html>

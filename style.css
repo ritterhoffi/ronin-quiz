@@ -1215,9 +1215,8 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  /* Безопасный отступ сверху под системную панель и кнопку "Закрыть" Telegram */
-  padding: calc(max(52px, var(--safe-top)) + 6px) 12px
-    calc(12px + var(--safe-bottom));
+  padding: calc(max(50px, var(--safe-top)) + 4px) 12px
+    calc(10px + var(--safe-bottom));
   background-color: #ebe2d3;
   background-size: cover;
   background-position: center center;
@@ -1228,101 +1227,12 @@ body {
   z-index: 40;
 }
 
-/* ВЕРХНЯЯ ЗОНА: ЗАМОК ВРАГА СЛЕВА + ПРОФИЛЬ ВРАГА СПРАВА */
+/* ВЕРХНЯЯ ЗОНА: ПРОФИЛЬ ВРАГА СПРАВА */
 .battle-top-zone {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: flex-start;
-  gap: 8px;
   z-index: 10;
-}
-
-/* КНОПКИ ЗАМКОВ */
-.castle-btn {
-  background: rgba(251, 248, 242, 0.9);
-  backdrop-filter: blur(5px);
-  border: 1.5px solid var(--border-ink-strong);
-  border-radius: 14px;
-  padding: 8px 11px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--ink-primary);
-  box-shadow: 0 4px 12px rgba(30, 26, 24, 0.16);
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease,
-    background-color 0.2s ease;
-}
-
-.castle-btn:disabled {
-  opacity: 1;
-  cursor: default;
-}
-
-.castle-btn-icon {
-  font-size: 18px;
-  line-height: 1;
-}
-
-.castle-btn-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  line-height: 1.15;
-}
-
-.castle-btn-text strong {
-  font-size: 11px;
-  font-weight: 900;
-}
-
-.castle-btn-text small {
-  font-size: 9px;
-  font-weight: 700;
-  opacity: 0.92;
-}
-
-.enemy-castle-btn {
-  margin-top: 26px;
-  border-color: rgba(124, 58, 237, 0.48);
-  color: var(--clan-purple-dark);
-}
-
-/* Когда замок врага доступен для штурма — подсвечиваем золотым */
-.enemy-castle-btn.attackable {
-  cursor: pointer;
-  background: linear-gradient(180deg, #fef08a 0%, #facc15 100%);
-  border: 2px solid #b45309;
-  color: var(--ink-primary);
-  box-shadow: 0 0 18px rgba(250, 204, 21, 0.9);
-  animation: pulseTarget 1.2s infinite ease-in-out;
-}
-
-.enemy-castle-btn.attackable:active {
-  transform: scale(0.95);
-}
-
-.enemy-castle-btn.selected {
-  background: #eab308;
-  border: 2px solid #ffffff;
-  color: var(--ink-primary);
-  transform: scale(1.06);
-  box-shadow: 0 0 20px rgba(250, 204, 21, 1);
-}
-
-.self-castle-btn {
-  border-color: rgba(35, 116, 171, 0.48);
-  color: var(--clan-blue-dark);
-}
-
-.self-castle-btn.under-defense {
-  background: #fef08a;
-  border-color: #eab308;
-  color: var(--ink-primary);
-  animation: pulseTarget 1.1s infinite ease-in-out;
 }
 
 /* КОМПАКТНЫЕ КАРТОЧКИ ПРОФИЛЕЙ У ЗАМКОВ */
@@ -1332,7 +1242,7 @@ body {
   backdrop-filter: blur(6px);
   border: 1.5px solid var(--border-ink-strong);
   border-radius: 14px;
-  padding: 7px 10px;
+  padding: 6px 10px;
   box-shadow: 0 4px 14px rgba(30, 26, 24, 0.14);
 }
 
@@ -1380,13 +1290,13 @@ body {
   font-size: 10px;
   font-weight: 700;
   color: var(--ink-secondary);
-  margin: 2px 0 4px;
+  margin: 1px 0 3px;
 }
 
 .castle-hp-row {
   display: flex;
   gap: 4px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .hp-orb.broken {
@@ -1400,8 +1310,8 @@ body {
   backdrop-filter: blur(6px);
   border: 1px solid var(--border-ink-strong);
   border-radius: 14px;
-  padding: 7px 12px;
-  margin-top: 6px;
+  padding: 6px 12px;
+  margin-top: 4px;
   box-shadow: 0 3px 12px rgba(30, 26, 24, 0.1);
   z-index: 10;
 }
@@ -1429,26 +1339,25 @@ body {
   color: var(--ink-primary);
 }
 
-.war-badge {
+.turn-badge {
   display: inline-block;
   font-size: 9px;
   font-weight: 900;
-  color: var(--gold-ochre);
-  letter-spacing: 0.3px;
+  letter-spacing: 0.4px;
 }
 
-.expansion-badge {
-  display: inline-block;
-  font-size: 9px;
-  font-weight: 900;
+.turn-badge.my-turn {
   color: var(--clan-blue);
-  letter-spacing: 0.3px;
+}
+
+.turn-badge.enemy-turn {
+  color: var(--clan-purple);
 }
 
 .phase-hint {
   font-size: 11px;
   color: var(--ink-secondary);
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .map-timer-pill,
@@ -1485,7 +1394,7 @@ body {
 }
 
 /* =========================================================
-   10. ЦЕНТРАЛЬНАЯ АРЕНА: 7 САМУРАЙСКИХ ЩИТОВ БЕЗ ПОДЛОЖКИ
+   10. ЦЕНТРАЛЬНАЯ АРЕНА: 1 (ЗАМОК) — 2 — 3 — 2 — 1 (ЗАМОК)
    ========================================================= */
 .center-battlefield-area {
   flex: 1;
@@ -1493,7 +1402,7 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 4px 0;
+  padding: 2px 0;
   z-index: 10;
 }
 
@@ -1502,20 +1411,177 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
 }
 
 .shield-row {
   display: flex;
   justify-content: center;
-  gap: 14px;
+  gap: 12px;
 }
 
-/* Заострённый самурайский щит / ромб с двойной рамкой */
+/* ИНДИВИДУАЛЬНЫЕ КЛЕТКИ ЗАМКОВ (ВОСЬМИУГОЛЬНАЯ ЦИТАДЕЛЬ-ПЕЧАТЬ) */
+.castle-hex-cell {
+  position: relative;
+  width: 102px;
+  height: 76px;
+  border: none;
+  clip-path: polygon(
+    28% 0%,
+    72% 0%,
+    100% 32%,
+    100% 68%,
+    72% 100%,
+    28% 100%,
+    0% 68%,
+    0% 32%
+  );
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px;
+  color: #ffffff;
+  cursor: default;
+  filter: drop-shadow(0 5px 8px rgba(30, 26, 24, 0.35));
+  transition:
+    transform 0.18s ease,
+    filter 0.2s ease,
+    background-color 0.25s ease;
+}
+
+.castle-hex-cell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.65);
+  clip-path: polygon(
+    28% 0%,
+    72% 0%,
+    100% 32%,
+    100% 68%,
+    72% 100%,
+    28% 100%,
+    0% 68%,
+    0% 32%,
+    28% 0%,
+    29% 4%,
+    4% 33.5%,
+    4% 66.5%,
+    29% 96%,
+    71% 96%,
+    96% 66.5%,
+    96% 33.5%,
+    71% 4%,
+    29% 4%
+  );
+  pointer-events: none;
+}
+
+.castle-inner-frame {
+  position: absolute;
+  inset: 5px;
+  background: rgba(255, 255, 255, 0.32);
+  clip-path: polygon(
+    28% 0%,
+    72% 0%,
+    100% 32%,
+    100% 68%,
+    72% 100%,
+    28% 100%,
+    0% 68%,
+    0% 32%,
+    28% 0%,
+    28.5% 2.5%,
+    2.5% 32.5%,
+    2.5% 67.5%,
+    28.5% 97.5%,
+    71.5% 97.5%,
+    97.5% 67.5%,
+    97.5% 32.5%,
+    71.5% 2.5%,
+    28.5% 2.5%
+  );
+  pointer-events: none;
+}
+
+.enemy-castle-cell {
+  background: linear-gradient(180deg, #8b5cf6 0%, #5b21b6 100%);
+}
+
+.self-castle-cell {
+  background: linear-gradient(180deg, #2b8cbe 0%, #18537c 100%);
+}
+
+.castle-kamon {
+  font-size: 14px;
+  line-height: 1;
+  z-index: 1;
+}
+
+.castle-label {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  z-index: 1;
+}
+
+.castle-hp-dots {
+  display: flex;
+  gap: 4px;
+  font-size: 9px;
+  z-index: 1;
+}
+
+.castle-hp-dots i {
+  font-style: normal;
+  color: #fde047;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.castle-hp-dots i.lost {
+  color: rgba(255, 255, 255, 0.25);
+  text-shadow: none;
+}
+
+/* ДОСТУПНЫЙ ДЛЯ ШТУРМА ЗАМОК ВРАГА */
+.castle-hex-cell.available {
+  cursor: pointer;
+  filter: drop-shadow(0 0 12px rgba(250, 204, 21, 1));
+  animation: pulseShield 1.25s infinite ease-in-out;
+}
+
+.castle-hex-cell.available::before {
+  background: #facc15;
+}
+
+.castle-hex-cell.available:active {
+  transform: scale(0.95);
+}
+
+/* ВЫБРАННЫЙ / АТАКУЕМЫЙ ЗАМОК — ТОЛЬКО ЖЁЛТЫЙ */
+.castle-hex-cell.selected {
+  transform: scale(1.08);
+  background: #eab308;
+  color: var(--ink-primary);
+  filter: drop-shadow(0 0 14px rgba(250, 204, 21, 1));
+}
+
+.castle-hex-cell.selected::before {
+  background: #ffffff;
+}
+
+.castle-hex-cell.selected .castle-hp-dots i.active {
+  color: var(--ink-primary);
+  text-shadow: none;
+}
+
+/* ОБЫЧНЫЕ 7 ПРОВИНЦИЙ (ЗАОСТРЁННЫЕ САМУРАЙСКИЕ ЩИТЫ) */
 .province-shield {
   position: relative;
-  width: 88px;
-  height: 82px;
+  width: 82px;
+  height: 74px;
   border: none;
   background: rgba(251, 248, 242, 0.88);
   backdrop-filter: blur(3px);
@@ -1525,8 +1591,8 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 6px;
+  gap: 2px;
+  padding: 4px;
   cursor: default;
   filter: drop-shadow(0 4px 6px rgba(30, 26, 24, 0.25));
   transition:
@@ -1561,7 +1627,7 @@ body {
 
 .shield-inner-frame {
   position: absolute;
-  inset: 5px;
+  inset: 4px;
   background: rgba(30, 26, 24, 0.28);
   clip-path: polygon(
     50% 0%,
@@ -1583,18 +1649,18 @@ body {
 }
 
 .shield-kamon {
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1;
   z-index: 1;
 }
 
 .shield-kamon.neutral-dot {
-  font-size: 11px;
+  font-size: 10px;
   color: var(--ink-muted);
 }
 
 .shield-name {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.2px;
   line-height: 1.1;
@@ -1645,7 +1711,7 @@ body {
   transform: scale(0.95);
 }
 
-/* ВЫБРАННАЯ И АТАКУЕМАЯ ЦЕЛЬ — ТОЛЬКО ЖЁЛТЫЙ ЦВЕТ (БЕЗ КРАСНОГО) */
+/* ВЫБРАННАЯ И АТАКУЕМАЯ ЦЕЛЬ — ТОЛЬКО ЖЁЛТЫЙ ЦВЕТ */
 .province-shield.selected,
 .province-shield.under-attack {
   transform: scale(1.09);
@@ -1674,29 +1740,18 @@ body {
   }
 }
 
-@keyframes pulseTarget {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.04);
-  }
-}
-
-/* НИЖНЯЯ ЗОНА: ПРОФИЛЬ ИГРОКА СЛЕВА + КНОПКА ВАШЕГО ЗАМКА СПРАВА */
+/* НИЖНЯЯ ЗОНА: ТОЛЬКО ПРОФИЛЬ ИГРОКА И КНОПКИ СЛЕВА */
 .battle-bottom-zone {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: flex-end;
-  gap: 8px;
   z-index: 10;
 }
 
 .self-side-column {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .battle-control-actions {
@@ -1707,7 +1762,7 @@ body {
 
 .ctrl-btn {
   flex: 1;
-  padding: 7px 6px;
+  padding: 6px 6px;
   border-radius: 10px;
   border: 1px solid var(--border-ink-strong);
   background: rgba(251, 248, 242, 0.92);
@@ -1756,8 +1811,8 @@ body {
   backdrop-filter: blur(6px);
   border: 1.5px solid #eab308;
   border-radius: 14px;
-  padding: 10px 14px;
-  margin-top: 10px;
+  padding: 8px 14px;
+  margin-top: 8px;
   text-align: center;
   font-size: 13px;
   font-weight: 800;
@@ -1771,8 +1826,8 @@ body {
 }
 
 .explosion-icon {
-  font-size: 22px;
-  margin-bottom: 4px;
+  font-size: 20px;
+  margin-bottom: 2px;
 }
 
 .question-module-header {
