@@ -24,6 +24,17 @@ const BOARD_GRAPH = {
   castle_2: [6, 7],
 };
 
+const ALL_CATEGORY_IDS = [
+  "math",
+  "philosophy",
+  "history",
+  "physics",
+  "psychology",
+  "biology",
+  "geography",
+  "tech",
+];
+
 const SUBTOPICS_BY_CATEGORY = {
   math: [
     "Арифметика и числа",
@@ -31,6 +42,8 @@ const SUBTOPICS_BY_CATEGORY = {
     "Геометрия",
     "Логика и комбинаторика",
     "Теория вероятностей",
+    "Математический анализ",
+    "Криптография и шифры",
   ],
   philosophy: [
     "Античная мудрость",
@@ -38,6 +51,8 @@ const SUBTOPICS_BY_CATEGORY = {
     "Логика и познание",
     "Восточная философия",
     "Философия Нового времени",
+    "Экзистенциализм",
+    "Философия науки и сознания",
   ],
   history: [
     "Древний мир",
@@ -45,6 +60,8 @@ const SUBTOPICS_BY_CATEGORY = {
     "Эпоха Сёгуната",
     "Новое время",
     "Новейшая история",
+    "Великие открытия",
+    "Полководцы и битвы",
   ],
   physics: [
     "Механика",
@@ -52,6 +69,8 @@ const SUBTOPICS_BY_CATEGORY = {
     "Электричество и магнетизм",
     "Оптика и волны",
     "Астрофизика и кванты",
+    "Ядерная физика",
+    "Теория относительности",
   ],
   psychology: [
     "Память и внимание",
@@ -59,6 +78,35 @@ const SUBTOPICS_BY_CATEGORY = {
     "Когнитивные искажения",
     "Социальная психология",
     "Психология личности",
+    "Нейропсихология",
+    "Психология переговоров",
+  ],
+  biology: [
+    "Генетика и ДНК",
+    "Анатомия человека",
+    "Эволюция и отбор",
+    "Зоология и мир животных",
+    "Ботаника и экосистемы",
+    "Микробиология и вирусы",
+    "Нейробиология и мозг",
+  ],
+  geography: [
+    "Страны и столицы",
+    "Горы, реки и океаны",
+    "Климат и природные зоны",
+    "Народы и культуры",
+    "Экономическая география",
+    "Чудеса света и рекорды",
+    "Картография и навигация",
+  ],
+  tech: [
+    "История компьютеров",
+    "Искусственный интеллект",
+    "Космонавтика и ракеты",
+    "Робототехника и механика",
+    "Интернет и кибербезопасность",
+    "Энергетика будущего",
+    "Великие изобретения",
   ],
 };
 
@@ -93,7 +141,7 @@ createApp({
           name: "Математика",
           icon: "🔭",
           shortDesc: "Числа, логика и вероятности",
-          desc: "Точные науки, законы чисел, геометрия и комбинаторные задачи",
+          desc: "Точные науки, законы чисел, геометрия, анализ и комбинаторные задачи",
         },
         {
           id: "philosophy",
@@ -106,22 +154,43 @@ createApp({
           id: "history",
           name: "История",
           icon: "📜",
-          shortDesc: "Эпохи, династии и события",
+          shortDesc: "Эпохи, династии и битвы",
           desc: "От древних цивилизаций и самурайской Японии до новейшего времени",
         },
         {
           id: "physics",
           name: "Физика",
           icon: "⚙️",
-          shortDesc: "Силы, энергия и космос",
-          desc: "Законы механики, электричество, оптика и квантовый мир",
+          shortDesc: "Силы, энергия и кванты",
+          desc: "Законы механики, электричество, оптика, космос и строение материи",
         },
         {
           id: "psychology",
           name: "Психология",
           icon: "🦊",
-          shortDesc: "Разум, память, эмоции и поведение",
+          shortDesc: "Разум, память и поведение",
           desc: "Когнитивные искажения, нейропсихология и тайны человеческого мышления",
+        },
+        {
+          id: "biology",
+          name: "Биология",
+          icon: "🧬",
+          shortDesc: "Генетика, эволюция и природа",
+          desc: "Строение живых организмов, тайны ДНК, экосистемы и нейробиология",
+        },
+        {
+          id: "geography",
+          name: "География",
+          icon: "🌍",
+          shortDesc: "Страны, океаны и рекорды",
+          desc: "Континенты, столицы мира, природные стихии и культурное многообразие",
+        },
+        {
+          id: "tech",
+          name: "Технологии",
+          icon: "💻",
+          shortDesc: "ИИ, космос и изобретения",
+          desc: "От первых механизмов до нейросетей, робототехники и освоения космоса",
         },
       ],
       activeBuilding: null,
@@ -140,13 +209,7 @@ createApp({
       },
       pvp: {
         mode: "random",
-        selectedCategories: [
-          "math",
-          "philosophy",
-          "history",
-          "physics",
-          "psychology",
-        ],
+        selectedCategories: [...ALL_CATEGORY_IDS],
         joinCodeInput: "",
         waitingRoom: false,
         match: null,
@@ -229,11 +292,11 @@ createApp({
         {
           id: "polymath",
           icon: "📜",
-          title: "Мудрец пяти путей",
-          desc: "Изучите хотя бы по 1 вопросу во всех 5 дисциплинах",
+          title: "Мудрец восьми путей",
+          desc: "Изучите хотя бы по 1 вопросу во всех 8 дисциплинах",
           current: distinctCatsVisited,
-          target: 5,
-          unlocked: distinctCatsVisited >= 5,
+          target: this.buildings.length,
+          unlocked: distinctCatsVisited >= this.buildings.length,
         },
         {
           id: "first_duel_win",
@@ -405,7 +468,6 @@ createApp({
     await this.initTelegramAndUser();
     this.loadLocalProgress();
 
-    // Поддержка прямых инвайт-ссылок (?tgWebAppStartParam=join_1234 или #tgWebAppData)
     const urlParams = new URLSearchParams(window.location.search);
     const startParam =
       window.Telegram?.WebApp?.initDataUnsafe?.start_param ||
@@ -588,7 +650,7 @@ createApp({
           `seen_questions_${this.user.telegram_id}_${catId}`,
         ) || "[]",
       );
-      const targetPool = 50;
+      const targetPool = 210; // 7 подтем * 30 вопросов
       return Math.min(100, Math.round((seen.length / targetPool) * 100));
     },
 
@@ -613,7 +675,7 @@ createApp({
         return {
           name,
           done,
-          total: matching.length || 10,
+          total: matching.length || 30,
         };
       });
 
@@ -637,7 +699,7 @@ createApp({
       }
 
       if (error || !data || data.length === 0) {
-        alert("Вопросы для этой соты скоро появятся!");
+        alert("Вопросы для этой подтемы скоро появятся!");
         return;
       }
 
@@ -801,7 +863,7 @@ createApp({
     async createPvpRoom() {
       const categories =
         this.pvp.mode === "random"
-          ? ["math", "philosophy", "history", "physics", "psychology"]
+          ? [...ALL_CATEGORY_IDS]
           : this.pvp.selectedCategories;
 
       if (categories.length === 0) {
@@ -1503,7 +1565,6 @@ createApp({
       }
     },
 
-    // Выбор уникального вопроса без повторов в рамках текущего матча
     async getUniqueQuestion(categories, type = "choice", usedIds = []) {
       const { data } = await supabaseClient
         .from("questions")
@@ -1520,7 +1581,6 @@ createApp({
         return { question: picked, resetUsed: false };
       }
 
-      // Если весь пул вопросов исчерпан — сбрасываем историю и берём заново
       const picked = data[Math.floor(Math.random() * data.length)];
       return { question: picked, resetUsed: true };
     },
@@ -1650,7 +1710,6 @@ createApp({
         return;
       }
 
-      // Split: подбираем два гарантированно разных вопроса
       const res1 = await this.getUniqueQuestion(cats, "choice", usedIds);
       if (res1.resetUsed) usedIds = [];
       if (res1.question?.id) usedIds.push(res1.question.id);

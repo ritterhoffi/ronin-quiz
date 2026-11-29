@@ -69,19 +69,19 @@
         <div class="rating-pill">🏆 {{ user.rating }}</div>
       </header>
 
-      <!-- ВКЛАДКА 1: ТЕМЫ (Модульная Bento-сетка 2x2 + 1) -->
+      <!-- ВКЛАДКА 1: ТЕМЫ (Модульная Bento-сетка 2x4 для 8 дисциплин) -->
       <main class="hub-screen" v-if="screen === 'hub'">
         <div class="hub-section-header">
           <h2 class="hub-title">Путь знаний</h2>
-          <span class="hub-subtitle">Соло-испытания • 10 этажей</span>
+          <span class="hub-subtitle">8 дисциплин • 56 подтем</span>
         </div>
 
         <div class="bento-grid">
           <div
-            v-for="(item, idx) in buildings"
+            v-for="item in buildings"
             :key="item.id"
             class="topic-module"
-            :class="['accent-' + item.id, { 'is-wide': idx === 4 }]"
+            :class="'accent-' + item.id"
             @click="openBuildingScreen(item)"
           >
             <div class="module-top">
@@ -112,7 +112,7 @@
         </div>
       </main>
 
-      <!-- ПОЛНОЭКРАННОЕ ОКНО ТЕМЫ: СОТЫ ПОДТЕМ -->
+      <!-- ПОЛНОЭКРАННОЕ ОКНО ТЕМЫ: 7 ПОДТЕМ (2 - 3 - 2) -->
       <section
         class="building-detail-screen"
         :class="'theme-' + activeBuilding.id"
@@ -132,7 +132,7 @@
           </div>
         </div>
 
-        <!-- ПЧЕЛИНЫЕ СОТЫ ПОДТЕМ (2 - 1 - 2) -->
+        <!-- ПЧЕЛИНЫЕ СОТЫ ПОДТЕМ (2 - 3 - 2) -->
         <div class="honeycomb-wrapper">
           <div class="hex-row">
             <div
@@ -151,26 +151,22 @@
 
           <div class="hex-row center">
             <div
-              v-if="activeBuildingSubtopics[2]"
+              v-for="sub in activeBuildingSubtopics.slice(2, 5)"
+              :key="sub.name"
               class="honeycomb-cell"
-              :class="{ mastered: activeBuildingSubtopics[2].done >= activeBuildingSubtopics[2].total && activeBuildingSubtopics[2].total > 0 }"
-              @click="startSoloSubtopic(activeBuildingSubtopics[2])"
+              :class="{ mastered: sub.done >= sub.total && sub.total > 0 }"
+              @click="startSoloSubtopic(sub)"
             >
               <div class="hex-inner">
-                <div class="hex-title">
-                  {{ activeBuildingSubtopics[2].name }}
-                </div>
-                <div class="hex-prog">
-                  {{ activeBuildingSubtopics[2].done }} / {{
-                  activeBuildingSubtopics[2].total }}
-                </div>
+                <div class="hex-title">{{ sub.name }}</div>
+                <div class="hex-prog">{{ sub.done }} / {{ sub.total }}</div>
               </div>
             </div>
           </div>
 
           <div class="hex-row">
             <div
-              v-for="sub in activeBuildingSubtopics.slice(3, 5)"
+              v-for="sub in activeBuildingSubtopics.slice(5, 7)"
               :key="sub.name"
               class="honeycomb-cell"
               :class="{ mastered: sub.done >= sub.total && sub.total > 0 }"
@@ -289,7 +285,7 @@
               :class="{ active: pvp.mode === 'random' }"
               @click="pvp.mode = 'random'"
             >
-              🎲 Все 5 тем
+              🎲 Все {{ buildings.length }} тем
             </button>
             <button
               :class="{ active: pvp.mode === 'custom' }"

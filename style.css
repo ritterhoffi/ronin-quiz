@@ -148,7 +148,7 @@ body {
 }
 
 /* =========================================================
-   3. ГЛАВНЫЙ ЭКРАН: BENTO-СЕТКА ТЕМ (2x2 + 1)
+   3. ГЛАВНЫЙ ЭКРАН: BENTO-СЕТКА ТЕМ (2x4 для 8 дисциплин)
    ========================================================= */
 .hub-screen {
   display: flex;
@@ -185,11 +185,11 @@ body {
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 18px;
-  padding: 14px;
+  padding: 13px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
+  gap: 9px;
   cursor: pointer;
   transition:
     transform 0.16s ease,
@@ -199,10 +199,6 @@ body {
 
 .topic-module:active {
   transform: scale(0.97);
-}
-
-.topic-module.is-wide {
-  grid-column: 1 / -1;
 }
 
 .accent-math {
@@ -250,6 +246,33 @@ body {
   border-color: rgba(192, 132, 252, 0.32);
 }
 
+.accent-biology {
+  background: linear-gradient(
+    145deg,
+    rgba(74, 222, 128, 0.14),
+    rgba(15, 23, 42, 0.86)
+  );
+  border-color: rgba(74, 222, 128, 0.28);
+}
+
+.accent-geography {
+  background: linear-gradient(
+    145deg,
+    rgba(45, 212, 191, 0.15),
+    rgba(15, 23, 42, 0.86)
+  );
+  border-color: rgba(45, 212, 191, 0.3);
+}
+
+.accent-tech {
+  background: linear-gradient(
+    145deg,
+    rgba(129, 140, 248, 0.16),
+    rgba(15, 23, 42, 0.88)
+  );
+  border-color: rgba(129, 140, 248, 0.32);
+}
+
 .module-top {
   display: flex;
   justify-content: space-between;
@@ -257,15 +280,15 @@ body {
 }
 
 .module-icon-badge {
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
+  font-size: 21px;
 }
 
 .module-arrow {
@@ -326,12 +349,12 @@ body {
 }
 
 /* =========================================================
-   4. ЭКРАН ТЕМЫ И СОТЫ ПОДТЕМ (2 - 1 - 2)
+   4. ЭКРАН ТЕМЫ И СОТЫ ПОДТЕМ (2 - 3 - 2)
    ========================================================= */
 .building-detail-screen {
   min-height: calc(100vh - 28px);
   border-radius: 20px;
-  padding: 14px;
+  padding: 14px 10px;
   background: radial-gradient(
     circle at top,
     rgba(246, 211, 101, 0.14),
@@ -380,6 +403,30 @@ body {
   );
 }
 
+.theme-biology {
+  background: radial-gradient(
+    circle at top,
+    rgba(74, 222, 128, 0.2),
+    rgba(15, 23, 42, 0.95)
+  );
+}
+
+.theme-geography {
+  background: radial-gradient(
+    circle at top,
+    rgba(45, 212, 191, 0.2),
+    rgba(15, 23, 42, 0.95)
+  );
+}
+
+.theme-tech {
+  background: radial-gradient(
+    circle at top,
+    rgba(129, 140, 248, 0.22),
+    rgba(15, 23, 42, 0.95)
+  );
+}
+
 .header-spacer {
   width: 72px;
 }
@@ -389,20 +436,20 @@ body {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  margin: 8px 0 18px;
-  gap: 8px;
+  margin: 6px 0 16px;
+  gap: 7px;
 }
 
 .detail-emblem-badge {
-  width: 64px;
-  height: 64px;
-  border-radius: 20px;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(246, 211, 101, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 32px;
+  font-size: 30px;
 }
 
 .building-desc {
@@ -426,23 +473,23 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  margin-top: 6px;
+  gap: 2px;
+  margin-top: 4px;
 }
 
 .hex-row {
   display: flex;
   justify-content: center;
-  gap: 14px;
+  gap: 8px;
 }
 
 .hex-row.center {
-  margin: -14px 0;
+  margin: -10px 0;
 }
 
 .honeycomb-cell {
-  width: 126px;
-  height: 114px;
+  width: 108px;
+  height: 98px;
   background: linear-gradient(
     145deg,
     rgba(255, 255, 255, 0.16),
@@ -468,8 +515,8 @@ body {
 }
 
 .hex-inner {
-  width: 120px;
-  height: 108px;
+  width: 102px;
+  height: 92px;
   background: #1a1f3c;
   clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0% 50%);
   display: flex;
@@ -477,18 +524,18 @@ body {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 8px 14px;
+  padding: 6px 10px;
 }
 
 .hex-title {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  line-height: 1.2;
-  margin-bottom: 4px;
+  line-height: 1.18;
+  margin-bottom: 3px;
 }
 
 .hex-prog {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   color: #f6d365;
 }
@@ -739,9 +786,9 @@ body {
 }
 
 .topics-selector {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
   text-align: left;
   margin-top: 8px;
 }
@@ -749,8 +796,11 @@ body {
 .topic-check {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  gap: 6px;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  padding: 6px 8px;
+  border-radius: 8px;
 }
 
 .divider {
