@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="style.css?v=2" />
+    <link rel="stylesheet" href="style.css?v=3" />
   </head>
   <body>
     <div id="app" v-cloak>
@@ -22,12 +22,12 @@
       >
         <div class="toast-icon">{{ toastAchievement.icon }}</div>
         <div>
-          <div class="toast-label">ДОСТИЖЕНИЕ ОТКРЫТО!</div>
+          <div class="toast-label">ПЕЧАТЬ СЛАВЫ ОТКРЫТА</div>
           <div class="toast-title">{{ toastAchievement.title }}</div>
         </div>
       </div>
 
-      <!-- ВЕРХНЯЯ ПАНЕЛЬ ПРОФИЛЯ (Видна на главных вкладках) -->
+      <!-- ВЕРХНЯЯ ПАНЕЛЬ ПРОФИЛЯ (HUD) -->
       <header class="top-bar" v-if="isMainNavScreen">
         <div class="profile-card">
           <div class="avatar-circle" @click="openNickModal">
@@ -62,18 +62,21 @@
             <span v-if="equippedAchievement" class="crest-icon"
               >{{ equippedAchievement.icon }}</span
             >
-            <span v-else class="crest-empty">💠</span>
+            <span v-else class="crest-empty">印</span>
           </button>
         </div>
 
         <div class="rating-pill">🏆 {{ user.rating }}</div>
       </header>
 
-      <!-- ВКЛАДКА 1: ТЕМЫ (Модульная Bento-сетка 2x4 для 8 дисциплин) -->
+      <!-- ВКЛАДКА 1: ТЕМЫ (Модульная Bento-сетка в стиле японского свитка) -->
       <main class="hub-screen" v-if="screen === 'hub'">
         <div class="hub-section-header">
-          <h2 class="hub-title">Путь знаний</h2>
-          <span class="hub-subtitle">8 дисциплин • 56 подтем</span>
+          <div>
+            <h2 class="hub-title">Путь знаний</h2>
+            <p class="hub-subtitle">Выберите дисциплину для испытания</p>
+          </div>
+          <span class="hub-seal-tag">8 тем</span>
         </div>
 
         <div class="bento-grid">
@@ -84,6 +87,9 @@
             :class="'accent-' + item.id"
             @click="openBuildingScreen(item)"
           >
+            <span class="scroll-corner tl"></span>
+            <span class="scroll-corner br"></span>
+
             <div class="module-top">
               <div class="module-icon-badge">{{ item.icon }}</div>
               <span class="module-arrow">→</span>
@@ -112,7 +118,7 @@
         </div>
       </main>
 
-      <!-- ПОЛНОЭКРАННОЕ ОКНО ТЕМЫ: 7 ПОДТЕМ (2 - 3 - 2) -->
+      <!-- ПОЛНОЭКРАННОЕ ОКНО ТЕМЫ: 7 ПОДТЕМ-ПЕЧАТЕЙ -->
       <section
         class="building-detail-screen"
         :class="'theme-' + activeBuilding.id"
@@ -132,51 +138,27 @@
           </div>
         </div>
 
-        <!-- ПЧЕЛИНЫЕ СОТЫ ПОДТЕМ (2 - 3 - 2) -->
-        <div class="honeycomb-wrapper">
-          <div class="hex-row">
-            <div
-              v-for="sub in activeBuildingSubtopics.slice(0, 2)"
-              :key="sub.name"
-              class="honeycomb-cell"
-              :class="{ mastered: sub.done >= sub.total && sub.total > 0 }"
-              @click="startSoloSubtopic(sub)"
-            >
-              <div class="hex-inner">
-                <div class="hex-title">{{ sub.name }}</div>
-                <div class="hex-prog">{{ sub.done }} / {{ sub.total }}</div>
-              </div>
+        <div class="subtopics-grid">
+          <div
+            v-for="(sub, idx) in activeBuildingSubtopics"
+            :key="sub.name"
+            class="subtopic-card"
+            :class="{
+              mastered: sub.done >= sub.total && sub.total > 0,
+              'is-wide': idx === activeBuildingSubtopics.length - 1 && activeBuildingSubtopics.length % 2 === 1
+            }"
+            @click="startSoloSubtopic(sub)"
+          >
+            <div class="subtopic-top">
+              <span class="hanko-stamp"> {{ sub.done }}/{{ sub.total }} </span>
+              <span
+                class="mastered-tag"
+                v-if="sub.done >= sub.total && sub.total > 0"
+                >Пройдено</span
+              >
+              <span class="subtopic-go" v-else>Начать →</span>
             </div>
-          </div>
-
-          <div class="hex-row center">
-            <div
-              v-for="sub in activeBuildingSubtopics.slice(2, 5)"
-              :key="sub.name"
-              class="honeycomb-cell"
-              :class="{ mastered: sub.done >= sub.total && sub.total > 0 }"
-              @click="startSoloSubtopic(sub)"
-            >
-              <div class="hex-inner">
-                <div class="hex-title">{{ sub.name }}</div>
-                <div class="hex-prog">{{ sub.done }} / {{ sub.total }}</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="hex-row">
-            <div
-              v-for="sub in activeBuildingSubtopics.slice(5, 7)"
-              :key="sub.name"
-              class="honeycomb-cell"
-              :class="{ mastered: sub.done >= sub.total && sub.total > 0 }"
-              @click="startSoloSubtopic(sub)"
-            >
-              <div class="hex-inner">
-                <div class="hex-title">{{ sub.name }}</div>
-                <div class="hex-prog">{{ sub.done }} / {{ sub.total }}</div>
-              </div>
-            </div>
+            <div class="subtopic-title">{{ sub.name }}</div>
           </div>
         </div>
       </section>
@@ -192,7 +174,7 @@
           </div>
           <div class="hearts">
             <span v-for="n in 3" :key="n"
-              >{{ n <= solo.hearts ? '❤️' : '🖤' }}</span
+              >{{ n <= solo.hearts ? '❤️' : '🤍' }}</span
             >
           </div>
         </div>
@@ -244,7 +226,7 @@
               <span v-else>Ошибка! Потеряна жизнь</span>
             </div>
             <p class="exp-text">{{ currentQuestion.explanation }}</p>
-            <button class="next-btn" @click="nextSoloStep">
+            <button class="primary-btn" @click="nextSoloStep">
               <span
                 v-if="solo.hearts === 0 || solo.floor >= solo.questions.length"
                 >Завершить испытание</span
@@ -263,12 +245,12 @@
             <span v-if="solo.hearts > 0">Испытание пройдено!</span>
             <span v-else>Поражение</span>
           </h1>
-          <p>
+          <p class="result-sub">
             Пройдено этажей: {{ solo.completedFloors }} из {{
             solo.questions.length }}
           </p>
           <p class="xp-earned">Заработано опыта: +{{ solo.earnedXp }} XP</p>
-          <button class="next-btn" @click="screen = 'building_detail'">
+          <button class="primary-btn" @click="screen = 'building_detail'">
             Вернуться к подтемам
           </button>
         </div>
@@ -306,8 +288,8 @@
             </label>
           </div>
 
-          <button class="pvp-btn" @click="createPvpRoom">
-            🏰 Создать комнату и выбрать друга
+          <button class="primary-btn" @click="createPvpRoom">
+            🏯 Создать комнату и выбрать друга
           </button>
 
           <!-- СПИСОК НЕДАВНИХ СОПЕРНИКОВ -->
@@ -346,10 +328,10 @@
           <p class="sub-text">Отправьте приглашение другу в Telegram:</p>
           <div class="room-code-display">{{ pvp.match.room_code }}</div>
 
-          <button class="pvp-btn" @click="inviteTelegramFriend">
+          <button class="primary-btn" @click="inviteTelegramFriend">
             📨 Выбрать друга в Telegram
           </button>
-          <button class="next-btn" @click="copyInviteLink">
+          <button class="secondary-btn" @click="copyInviteLink">
             🔗 Скопировать ссылку-приглашение
           </button>
           <button class="back-btn full-width-btn" @click="cancelPvpRoom">
@@ -414,7 +396,7 @@
           :class="{ active: screen === 'hub' }"
           @click="switchMainTab('hub')"
         >
-          <span class="nav-ico">📚</span>
+          <span class="nav-ico">📜</span>
           <span class="nav-txt">Темы</span>
         </button>
 
@@ -458,7 +440,7 @@
             <button class="back-btn" @click="showNickModal = false">
               Отмена
             </button>
-            <button class="next-btn no-top-margin" @click="saveNickname">
+            <button class="primary-btn no-top-margin" @click="saveNickname">
               Сохранить
             </button>
           </div>
@@ -472,7 +454,7 @@
         @click.self="showCrestPicker = false"
       >
         <div class="modal-box">
-          <h3>💠 Герб Ронина</h3>
+          <h3>印 Герб Ронина</h3>
           <p class="sub-text">
             Выберите открытое достижение для отображения в профиле:
           </p>
@@ -810,18 +792,20 @@
             <span v-else-if="pvp.iWon">Победа в битве!</span>
             <span v-else>Поражение</span>
           </h1>
-          <p>{{ pvp.finishReasonText }}</p>
+          <p class="result-sub">{{ pvp.finishReasonText }}</p>
           <p class="xp-earned">
             <span v-if="pvp.isDraw">+25 XP • 0 🏆</span>
             <span v-else-if="pvp.iWon">+50 XP • +25 🏆</span>
             <span v-else>+15 XP • -15 🏆</span>
           </p>
-          <button class="next-btn" @click="exitToHub">Вернуться к темам</button>
+          <button class="primary-btn" @click="exitToHub">
+            Вернуться к темам
+          </button>
         </div>
       </section>
     </div>
 
-    <script src="config.js?v=2"></script>
-    <script src="game.js?v=2"></script>
+    <script src="config.js?v=3"></script>
+    <script src="game.js?v=3"></script>
   </body>
 </html>
