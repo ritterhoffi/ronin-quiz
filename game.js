@@ -588,6 +588,19 @@ createApp({
       if (tg) {
         tg.ready();
         tg.expand();
+        if (tg.requestFullscreen) {
+          try {
+            tg.requestFullscreen();
+          } catch (e) {
+            console.warn("Fullscreen не поддерживается в этой версии:", e);
+          }
+        }
+        if (tg.setHeaderColor) {
+          tg.setHeaderColor("#f3ece1");
+        }
+        if (tg.setBackgroundColor) {
+          tg.setBackgroundColor("#f3ece1");
+        }
         if (tg.disableVerticalSwipes) {
           tg.disableVerticalSwipes();
         }
@@ -634,7 +647,7 @@ createApp({
       }
     },
 
-    // ================= ТЕМЫ И СОТЫ ПОДТЕМ =================
+    // ================= ТЕМЫ И ПОДТЕМЫ =================
     getBuildingProgressText(catId) {
       const seen = JSON.parse(
         localStorage.getItem(

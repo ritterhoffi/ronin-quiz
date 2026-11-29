@@ -21,6 +21,14 @@
   --jade-soft: rgba(31, 122, 76, 0.14);
   --shadow-card: 0 3px 12px rgba(45, 35, 25, 0.06);
   --shadow-float: 0 10px 28px rgba(35, 27, 20, 0.14);
+  --safe-top: calc(
+    var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) +
+      var(--tg-content-safe-area-inset-top, 0px)
+  );
+  --safe-bottom: var(
+    --tg-safe-area-inset-bottom,
+    env(safe-area-inset-bottom, 0px)
+  );
 }
 
 * {
@@ -61,7 +69,7 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  padding: 14px 14px 92px;
+  padding: calc(10px + var(--safe-top)) 14px calc(92px + var(--safe-bottom));
 }
 
 /* =========================================================
@@ -365,7 +373,7 @@ body {
    4. ЭКРАН ТЕМЫ И КАРТОЧКИ-ПЕЧАТИ ПОДТЕМ
    ========================================================= */
 .building-detail-screen {
-  min-height: calc(100vh - 28px);
+  min-height: calc(100vh - 28px - var(--safe-top) - var(--safe-bottom));
   border-radius: 22px;
   padding: 14px;
   background: var(--card-surface);
@@ -996,7 +1004,7 @@ body {
 
 .achievement-toast {
   position: fixed;
-  top: 14px;
+  top: calc(12px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 32px);
@@ -1033,7 +1041,7 @@ body {
    ========================================================= */
 .bottom-nav-pill {
   position: fixed;
-  bottom: 10px;
+  bottom: calc(10px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 24px);
@@ -1102,7 +1110,7 @@ body {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 84px 16px 16px;
+  padding: calc(76px + var(--safe-top)) 16px 16px;
   z-index: 90;
 }
 
