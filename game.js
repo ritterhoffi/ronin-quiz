@@ -277,17 +277,31 @@ createApp({
       ],
       activeBuilding: null,
       activeBuildingSubtopics: [],
+      scrolls: {
+        cut: 2,
+        wind: 1,
+        shield: 1,
+      },
       solo: {
         subtopicName: "",
         questions: [],
+        reservePool: [],
         floor: 1,
         hearts: 3,
+        streak: 0,
         answered: false,
         selectedOption: null,
         numberInput: "",
         isCorrect: false,
         completedFloors: 0,
         earnedXp: 0,
+        hiddenOptions: [],
+        shieldActive: false,
+        shieldSaved: false,
+        questionBonusXp: 0,
+        questionRewardScroll: false,
+        eventModal: null,
+        perfectRewardText: "",
       },
       pvp: {
         mode: "random",
@@ -494,6 +508,17 @@ createApp({
     currentQuestion() {
       return this.solo.questions[this.solo.floor - 1] || null;
     },
+    soloMultiplier() {
+      if (this.solo.streak >= 5) return 2;
+      if (this.solo.streak >= 3) return 1.5;
+      return 1;
+    },
+    isGuardianFloor() {
+      return (
+        this.solo.questions.length > 0 &&
+        this.solo.floor === this.solo.questions.length
+      );
+    },
     myPlayerNum() {
       if (!this.pvp.match) return 1;
       return Number(this.pvp.match.player1_id) === Number(this.user.telegram_id)
@@ -696,6 +721,170 @@ createApp({
       this.seenUnlockedSubtopics = JSON.parse(
         localStorage.getItem(`seen_subtopics_${uid}`) || "[]",
       );
+
+      const savedScrolls = JSON.parse(
+        localStorage.getItem(`scrolls_${uid}`) || "null",
+      );
+      if (savedScrolls) {
+        this.scrolls = { cut: 0, wind: 0, shield: 0, ...savedScrolls };
+      }
+    },
+
+    saveScrolls() {
+      localStorage.setItem(
+        `scrolls_${this.user.telegram_id}`,
+        JSON.stringify(this.scrolls),
+      );
+    },
+
+    grantRandomScroll() {
+      const types = [
+        { key: "cut", name: "⚔️ Свиток Рассечения (50/50)" },
+        { key: "wind", name: "👁️ Свиток Ветра (Замена)" },
+        { key: "shield", name: "🛡️ Свиток Стойкости (Щит)" },
+      ];
+      const pick = types[Math.floor(Math.random() * types.length)];
+      this.scrolls[pick.key] = (this.scrolls[pick.key] || 0) + 1;
+      this.saveScrolls();
+      return pick;
+    },
+
+    useScroll(type) {
+      if (
+        this.solo.answered ||
+        this.solo.eventModal ||
+        !this.currentQuestion ||
+        (this.scrolls[type] || 0) <= 0
+      ) {
+        return;
+      }
+
+      if (type === "cut") {
+        if (
+          this.currentQuestion.type !== "choice" ||
+          this.solo.hiddenOptions.length > 0
+        ) {
+          return;
+        }
+        const wrongOpts = (this.currentQuestion.options || []).filter(
+          (o) => o !== this.currentQuestion.correct_answer,
+        );
+        const toHide = [...wrongOpts]
+          .sort(() => 0.5 - Math.random())
+          .slice(0, 2);
+        this.solo.hiddenOptions = toHide;
+        this.scrolls.cut--;
+        this.saveScrolls();
+        window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("light");
+      } else if (type === "wind") {
+        const usedIds = new Set(this.solo.questions.map((q) => q.id));
+        const replacement = this.solo.reservePool.find(
+          (q) => !usedIds.has(q.id),
+        );
+        if (!replacement) {
+          alert("В этой подтеме не осталось запасных вопросов для замены.");
+          return;
+        }
+        this.solo.questions.splice(this.solo.floor - 1, 1, replacement);
+        this.solo.hiddenOptions = [];
+        this.solo.numberInput = "";
+        this.scrolls.wind--;
+        this.saveScrolls();
+        window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("light");
+      } else if (type === "shield") {
+        if (this.solo.shieldActive) return;
+        this.solo.shieldActive = true;
+        this.scrolls.shield--;
+        this.saveScrolls();
+        window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("medium");
+      }
+    },
+
+    chooseForkPath(pathType) {
+      const nextIdx = this.solo.floor; // 0-based index of upcoming question (floor will be incremented)
+      const usedIds = new Set(this.solo.questions.map((q) => q.id));
+
+      if (pathType === "safe") {
+        const easyQ = this.solo.reservePool.find(
+          (q) => !usedIds.has(q.id) && (q.difficulty || 1) === 1,
+        );
+        if (easyQ && this.solo.questions[nextIdx]) {
+          this.solo.questions.splice(nextIdx, 1, easyQ);
+        }
+        this.solo.questionBonusXp = 0;
+        this.solo.questionRewardScroll = false;
+      } else {
+        const hardQ = this.solo.reservePool.find(
+          (q) => !usedIds.has(q.id) && (q.difficulty || 1) >= 3,
+        );
+        if (hardQ && this.solo.questions[nextIdx]) {
+          this.solo.questions.splice(nextIdx, 1, hardQ);
+        }
+        this.solo.questionBonusXp = 20; // +20 сверх базы = 30 XP
+        this.solo.questionRewardScroll = true;
+      }
+
+      this.solo.eventModal = null;
+      this.advanceToNextFloor();
+    },
+
+    pickShojiDoor(doorIdx) {
+      if (!this.solo.eventModal || this.solo.eventModal.picked !== null) return;
+      const outcome = this.solo.eventModal.outcomes[doorIdx];
+      this.solo.eventModal.picked = doorIdx;
+      window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("medium");
+
+      if (outcome === "tea") {
+        if (this.solo.hearts < 3) {
+          this.solo.hearts++;
+          this.solo.eventModal.resultIcon = "🍵";
+          this.solo.eventModal.resultTitle = "Чайная комната";
+          this.solo.eventModal.resultText =
+            "Вы отдохнули с зелёным чаем и восстановили +1 ❤️!";
+        } else {
+          this.solo.earnedXp += 15;
+          this.awardXp(15);
+          this.solo.eventModal.resultIcon = "🍵";
+          this.solo.eventModal.resultTitle = "Чайная комната";
+          this.solo.eventModal.resultText =
+            "Жизни полны! Спокойствие духа принесло +15 XP.";
+        }
+      } else if (outcome === "scroll") {
+        const gained = this.grantRandomScroll();
+        this.solo.eventModal.resultIcon = "📜";
+        this.solo.eventModal.resultTitle = "Тайник со свитком";
+        this.solo.eventModal.resultText = `Вы нашли: ${gained.name}!`;
+      } else {
+        const nextIdx = this.solo.floor;
+        const usedIds = new Set(this.solo.questions.map((q) => q.id));
+        const ambushQ =
+          this.solo.reservePool.find(
+            (q) => !usedIds.has(q.id) && (q.difficulty || 1) >= 3,
+          ) || this.solo.reservePool.find((q) => !usedIds.has(q.id));
+        if (ambushQ && this.solo.questions[nextIdx]) {
+          this.solo.questions.splice(nextIdx, 1, ambushQ);
+        }
+        this.solo.questionBonusXp = 15;
+        this.solo.eventModal.resultIcon = "👹";
+        this.solo.eventModal.resultTitle = "Засада!";
+        this.solo.eventModal.resultText =
+          "Впереди сложный противник. Победа принесёт +15 бонусного XP!";
+      }
+    },
+
+    closeDoorModalAndContinue() {
+      this.solo.eventModal = null;
+      this.advanceToNextFloor();
+    },
+
+    advanceToNextFloor() {
+      this.solo.floor++;
+      this.solo.answered = false;
+      this.solo.selectedOption = null;
+      this.solo.numberInput = "";
+      this.solo.hiddenOptions = [];
+      this.solo.shieldActive = false;
+      this.solo.shieldSaved = false;
     },
 
     saveStatsAndCheckAchievements() {
@@ -1038,17 +1227,29 @@ createApp({
 
       selected.sort((a, b) => (a.difficulty || 1) - (b.difficulty || 1));
 
+      const selectedIds = new Set(selected.map((q) => q.id));
+      const reservePool = shuffle(data.filter((q) => !selectedIds.has(q.id)));
+
       this.solo = {
         subtopicName: subObj.name,
         questions: selected,
+        reservePool,
         floor: 1,
         hearts: 3,
+        streak: 0,
         answered: false,
         selectedOption: null,
         numberInput: "",
         isCorrect: false,
         completedFloors: 0,
         earnedXp: 0,
+        hiddenOptions: [],
+        shieldActive: false,
+        shieldSaved: false,
+        questionBonusXp: 0,
+        questionRewardScroll: false,
+        eventModal: null,
+        perfectRewardText: "",
       };
       this.screen = "solo";
     },
@@ -1078,12 +1279,30 @@ createApp({
       }
 
       if (isCorrect) {
+        this.solo.streak++;
         this.solo.completedFloors++;
-        this.solo.earnedXp += 10;
+        const baseXp = this.isGuardianFloor ? 20 : 10;
+        const mult = this.soloMultiplier;
+        const gained = Math.round(baseXp * mult) + (this.solo.questionBonusXp || 0);
+        this.solo.earnedXp += gained;
         this.stats.soloCorrectTotal++;
-        await this.awardXp(10);
+
+        if (this.solo.questionRewardScroll && Math.random() < 0.5) {
+          this.grantRandomScroll();
+        }
+        this.solo.questionBonusXp = 0;
+        this.solo.questionRewardScroll = false;
+
+        await this.awardXp(gained);
       } else {
-        this.solo.hearts--;
+        this.solo.streak = 0;
+        this.solo.questionBonusXp = 0;
+        this.solo.questionRewardScroll = false;
+        if (this.solo.shieldActive) {
+          this.solo.shieldSaved = true;
+        } else {
+          this.solo.hearts--;
+        }
       }
 
       this.saveStatsAndCheckAchievements();
@@ -1104,16 +1323,31 @@ createApp({
         if (this.solo.hearts > 0) {
           this.solo.earnedXp += 40;
           this.stats.towersCompleted++;
+          if (this.solo.hearts === 3) {
+            const gained = this.grantRandomScroll();
+            this.solo.perfectRewardText = `Идеальный этаж (3 ❤️)! Получен: ${gained.name}`;
+          }
           await this.awardXp(40);
           this.saveStatsAndCheckAchievements();
         }
         await this.openBuildingScreen(this.activeBuilding);
         this.screen = "solo_result";
+      } else if (this.solo.floor === 3) {
+        this.solo.eventModal = { type: "fork" };
+      } else if (this.solo.floor === 7) {
+        const outcomes = ["tea", "scroll", "ambush"].sort(
+          () => 0.5 - Math.random(),
+        );
+        this.solo.eventModal = {
+          type: "doors",
+          outcomes,
+          picked: null,
+          resultIcon: "",
+          resultTitle: "",
+          resultText: "",
+        };
       } else {
-        this.solo.floor++;
-        this.solo.answered = false;
-        this.solo.selectedOption = null;
-        this.solo.numberInput = "";
+        this.advanceToNextFloor();
       }
     },
 

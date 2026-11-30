@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="style.css?v=14" />
+    <link rel="stylesheet" href="style.css?v=15" />
     <link rel="icon" type="image/png" href="bot-avatar.png" />
   </head>
   <body>
@@ -163,6 +163,11 @@
           <div class="tower-rules-pill">
             10 этажей по 10 вопросов • ❤️ 3 жизни на этаж
           </div>
+          <div class="scrolls-summary-pill">
+            <span>⚔️ {{ scrolls.cut }}</span>
+            <span>👁️ {{ scrolls.wind }}</span>
+            <span>🛡️ {{ scrolls.shield }}</span>
+          </div>
         </div>
 
         <div class="subtopics-grid">
@@ -211,7 +216,10 @@
             ✕ Выйти
           </button>
           <div class="floor-counter">
-            Этаж {{ solo.floor }} / {{ solo.questions.length }}
+            Вопрос {{ solo.floor }} / {{ solo.questions.length }}
+            <span class="combo-pill" v-if="solo.streak >= 3"
+              >🔥 x{{ soloMultiplier }}</span
+            >
           </div>
           <div class="hearts">
             <span v-for="n in 3" :key="n"
@@ -220,25 +228,74 @@
           </div>
         </div>
 
-        <div class="question-card" v-if="currentQuestion">
+        <div
+          class="question-card"
+          :class="{ 'guardian-card': isGuardianFloor, 'shielded-card': solo.shieldActive }"
+          v-if="currentQuestion"
+        >
+          <div class="guardian-banner" v-if="isGuardianFloor">
+            👹 СТРАЖ ЭТАЖА • Двойной опыт!
+          </div>
+          <div class="shield-active-banner" v-if="solo.shieldActive && !solo.answered">
+            🛡️ Щит Стойкости активен — жизнь защищена
+          </div>
+
           <div class="q-meta-row">
             <div class="q-category">
               {{ activeBuilding.name }} • {{ solo.subtopicName }}
             </div>
             <div class="q-diff-badge">
-              Сложность: {{ '★'.repeat(currentQuestion.difficulty || 1) }}
+              {{ '★'.repeat(currentQuestion.difficulty || 1) }}
+              <span v-if="solo.questionBonusXp > 0" class="bonus-xp-tag"
+                >+{{ solo.questionBonusXp }} XP</span
+              >
             </div>
           </div>
 
           <h2 class="q-text">{{ currentQuestion.question }}</h2>
+
+          <!-- ПАНЕЛЬ СВИТКОВ -->
+          <div class="scrolls-action-bar" v-if="!solo.answered">
+            <button
+              type="button"
+              class="scroll-use-btn"
+              :disabled="scrolls.cut <= 0 || currentQuestion.type !== 'choice' || solo.hiddenOptions.length > 0"
+              @click="useScroll('cut')"
+              title="Убрать 2 неверных ответа"
+            >
+              <span>⚔️ 50/50</span>
+              <span class="scroll-cnt">{{ scrolls.cut }}</span>
+            </button>
+            <button
+              type="button"
+              class="scroll-use-btn"
+              :disabled="scrolls.wind <= 0"
+              @click="useScroll('wind')"
+              title="Заменить вопрос"
+            >
+              <span>👁️ Замена</span>
+              <span class="scroll-cnt">{{ scrolls.wind }}</span>
+            </button>
+            <button
+              type="button"
+              class="scroll-use-btn"
+              :class="{ active: solo.shieldActive }"
+              :disabled="scrolls.shield <= 0 || solo.shieldActive"
+              @click="useScroll('shield')"
+              title="Защита жизни на этот вопрос"
+            >
+              <span>🛡️ Щит</span>
+              <span class="scroll-cnt">{{ scrolls.shield }}</span>
+            </button>
+          </div>
 
           <div class="options-list" v-if="currentQuestion.type === 'choice'">
             <button
               v-for="opt in currentQuestion.options"
               :key="opt"
               class="option-btn"
-              :class="getOptionClass(opt)"
-              :disabled="solo.answered"
+              :class="[getOptionClass(opt), { 'option-cut': solo.hiddenOptions.includes(opt) }]"
+              :disabled="solo.answered || solo.hiddenOptions.includes(opt)"
               @click="submitChoiceAnswer(opt)"
             >
               {{ opt }}
@@ -263,7 +320,12 @@
 
           <div class="explanation-box" v-if="solo.answered">
             <div class="result-status" :class="solo.isCorrect ? 'win' : 'lose'">
-              <span v-if="solo.isCorrect">Верно! (+10 XP)</span>
+              <span v-if="solo.isCorrect"
+                >Верно! <template v-if="solo.streak >= 3">(🔥 Серия {{ solo.streak }})</template></span
+              >
+              <span v-else-if="solo.shieldSaved"
+                >🛡️ Щит спас жизнь! Ошибка без потери сердца</span
+              >
               <span v-else>Ошибка! Потеряна жизнь</span>
             </div>
             <p class="exp-text">{{ currentQuestion.explanation }}</p>
@@ -272,8 +334,57 @@
                 v-if="solo.hearts === 0 || solo.floor >= solo.questions.length"
                 >Завершить испытание</span
               >
-              <span v-else>Следующий этаж →</span>
+              <span v-else>Далее →</span>
             </button>
+          </div>
+        </div>
+
+        <!-- СОБЫТИЕ 1: РАЗВИЛКА (ПОСЛЕ 3-ГО ВОПРОСА) -->
+        <div class="modal-backdrop" v-if="solo.eventModal && solo.eventModal.type === 'fork'">
+          <div class="modal-box event-modal-box">
+            <div class="event-icon">⛩️</div>
+            <h3>Развилка пути</h3>
+            <p class="sub-text">Выберите дорогу для следующего испытания:</p>
+            <div class="fork-choices">
+              <button class="fork-btn safe" @click="chooseForkPath('safe')">
+                <strong>🌿 Тихая тропа</strong>
+                <span>Лёгкий вопрос • +10 XP</span>
+              </button>
+              <button class="fork-btn risk" @click="chooseForkPath('risk')">
+                <strong>⚔️ Путь ронина (Риск)</strong>
+                <span>Сложный вопрос • +30 XP и шанс свитка</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- СОБЫТИЕ 2: ТРИ ДВЕРИ СЁДЗИ (ПОСЛЕ 7-ГО ВОПРОСА) -->
+        <div class="modal-backdrop" v-if="solo.eventModal && solo.eventModal.type === 'doors'">
+          <div class="modal-box event-modal-box">
+            <template v-if="solo.eventModal.picked === null">
+              <div class="event-icon">🚪</div>
+              <h3>Три двери сёдзи</h3>
+              <p class="sub-text">За одной — чай и отдых, за другой — свиток, за третьей — засада:</p>
+              <div class="shoji-doors-grid">
+                <button
+                  v-for="(d, idx) in 3"
+                  :key="idx"
+                  class="shoji-door-btn"
+                  @click="pickShojiDoor(idx)"
+                >
+                  <span class="door-kanji">{{ ['一', '二', '三'][idx] }}</span>
+                  <span class="door-label">Дверь {{ idx + 1 }}</span>
+                </button>
+              </div>
+            </template>
+            <template v-else>
+              <div class="event-icon">{{ solo.eventModal.resultIcon }}</div>
+              <h3>{{ solo.eventModal.resultTitle }}</h3>
+              <p class="sub-text">{{ solo.eventModal.resultText }}</p>
+              <button class="primary-btn" @click="closeDoorModalAndContinue">
+                Продолжить путь →
+              </button>
+            </template>
           </div>
         </div>
       </section>
@@ -291,6 +402,9 @@
             solo.questions.length }}
           </p>
           <p class="xp-earned">Заработано опыта: +{{ solo.earnedXp }} XP</p>
+          <p class="perfect-reward-pill" v-if="solo.perfectRewardText">
+            {{ solo.perfectRewardText }}
+          </p>
           <button class="primary-btn" @click="screen = 'building_detail'">
             Вернуться к подтемам
           </button>
@@ -641,7 +755,7 @@
       >
         <!-- ФОНОВЫЙ СЛОЙ КАРТЫ СВИТКА -->
         <img
-          src="./battle-bg.jpg?v=14"
+          src="./battle-bg.jpg?v=15"
           alt=""
           class="battle-bg-img"
           onerror="this.style.display = 'none'"
@@ -1033,7 +1147,7 @@
       </section>
     </div>
 
-    <script src="config.js?v=14"></script>
-    <script src="game.js?v=14"></script>
+    <script src="config.js?v=15"></script>
+    <script src="game.js?v=15"></script>
   </body>
 </html>
