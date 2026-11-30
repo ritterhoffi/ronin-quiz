@@ -2148,33 +2148,29 @@ body {
 }
 
 .avatar-circle.frame-jade_bamboo::after {
-  background-image: url("assets/frames/green.png");
+  background-image: url("green.png");
 }
 
 .avatar-circle.frame-imperial_gold::after {
-  background-image: url("assets/frames/gold.png");
+  background-image: url("gold.png");
 }
 
 .avatar-circle.frame-eight_paths::after {
-  background-image: url("assets/frames/purple.png");
+  background-image: url("purple.png");
 }
 
 .avatar-circle.frame-shogun_crimson::after {
-  background-image: url("assets/frames/red.png");
+  background-image: url("red.png");
 }
 
 .avatar-circle.frame-azure_conqueror::after {
-  background-image: url("assets/frames/blue.png");
-}
-
-/* 6-я рамка пока остаётся на CSS, пока не нарисуешь для неё PNG */
-.avatar-circle.frame-forged_flame::after {
-  background-image: url("assets/frames/fire.png");
+  background-image: url("blue.png");
 }
 
 .avatar-circle.frame-forged_flame::after {
-  display: none;
+  background-image: url("fire.png");
 }
+
 /* =========================================================
    ЗАБЛОКИРОВАННЫЕ ТЕМЫ И ПОДТЕМЫ
    ========================================================= */
