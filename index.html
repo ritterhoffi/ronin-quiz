@@ -236,7 +236,10 @@
           <div class="guardian-banner" v-if="isGuardianFloor">
             👹 СТРАЖ ЭТАЖА • Двойной опыт!
           </div>
-          <div class="shield-active-banner" v-if="solo.shieldActive && !solo.answered">
+          <div
+            class="shield-active-banner"
+            v-if="solo.shieldActive && !solo.answered"
+          >
             🛡️ Щит Стойкости активен — жизнь защищена
           </div>
 
@@ -321,7 +324,10 @@
           <div class="explanation-box" v-if="solo.answered">
             <div class="result-status" :class="solo.isCorrect ? 'win' : 'lose'">
               <span v-if="solo.isCorrect"
-                >Верно! <template v-if="solo.streak >= 3">(🔥 Серия {{ solo.streak }})</template></span
+                >Верно!
+                <template v-if="solo.streak >= 3"
+                  >(🔥 Серия {{ solo.streak }})</template
+                ></span
               >
               <span v-else-if="solo.shieldSaved"
                 >🛡️ Щит спас жизнь! Ошибка без потери сердца</span
@@ -340,7 +346,10 @@
         </div>
 
         <!-- СОБЫТИЕ 1: РАЗВИЛКА (ПОСЛЕ 3-ГО ВОПРОСА) -->
-        <div class="modal-backdrop" v-if="solo.eventModal && solo.eventModal.type === 'fork'">
+        <div
+          class="modal-backdrop"
+          v-if="solo.eventModal && solo.eventModal.type === 'fork'"
+        >
           <div class="modal-box event-modal-box">
             <div class="event-icon">⛩️</div>
             <h3>Развилка пути</h3>
@@ -359,12 +368,17 @@
         </div>
 
         <!-- СОБЫТИЕ 2: ТРИ ДВЕРИ СЁДЗИ (ПОСЛЕ 7-ГО ВОПРОСА) -->
-        <div class="modal-backdrop" v-if="solo.eventModal && solo.eventModal.type === 'doors'">
+        <div
+          class="modal-backdrop"
+          v-if="solo.eventModal && solo.eventModal.type === 'doors'"
+        >
           <div class="modal-box event-modal-box">
             <template v-if="solo.eventModal.picked === null">
               <div class="event-icon">🚪</div>
               <h3>Три двери сёдзи</h3>
-              <p class="sub-text">За одной — чай и отдых, за другой — свиток, за третьей — засада:</p>
+              <p class="sub-text">
+                За одной — чай и отдых, за другой — свиток, за третьей — засада:
+              </p>
               <div class="shoji-doors-grid">
                 <button
                   v-for="(d, idx) in 3"
@@ -478,9 +492,12 @@
           <div class="join-box">
             <input
               type="text"
+              inputmode="numeric"
               v-model="pvp.joinCodeInput"
               maxlength="4"
               placeholder="Код (4 цифры)"
+              @focus="onInputFocus($event)"
+              @blur="onInputBlur"
             />
             <button class="submit-num-btn" @click="joinPvpRoom">Войти</button>
           </div>
@@ -628,7 +645,7 @@
       </section>
 
       <!-- НИЖНЯЯ ЗАКРУГЛЕННАЯ ПАНЕЛЬ НАВИГАЦИИ -->
-      <nav class="bottom-nav-pill" v-if="isMainNavScreen">
+      <nav class="bottom-nav-pill" v-if="isMainNavScreen && !isInputFocused">
         <button
           class="nav-pill-btn"
           :class="{ active: screen === 'hub' }"

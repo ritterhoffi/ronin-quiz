@@ -2629,3 +2629,28 @@ body {
   font-size: 12.5px;
   font-weight: 800;
 }
+.scroll-status-ribbon {
+  height: 86px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.battle-top-zone,
+.battle-bottom-zone {
+  flex-shrink: 0;
+}
+
+.center-battlefield-area {
+  position: relative;
+}
+
+.round-summary-card {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  z-index: 15;
+}

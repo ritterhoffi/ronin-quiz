@@ -158,6 +158,7 @@ createApp({
   data() {
     return {
       screen: "hub",
+      isInputFocused: false,
       hallOfFameTab: "crests", // 'crests' | 'frames'
       tgAvatarUrl: null,
       showNickModal: false,
@@ -281,6 +282,19 @@ createApp({
         cut: 2,
         wind: 1,
         shield: 1,
+      },
+      onInputFocus(e) {
+        this.isInputFocused = true;
+        const target = e.target;
+        setTimeout(() => {
+          target?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 300);
+      },
+
+      onInputBlur() {
+        setTimeout(() => {
+          this.isInputFocused = false;
+        }, 150);
       },
       solo: {
         subtopicName: "",
@@ -1283,7 +1297,8 @@ createApp({
         this.solo.completedFloors++;
         const baseXp = this.isGuardianFloor ? 20 : 10;
         const mult = this.soloMultiplier;
-        const gained = Math.round(baseXp * mult) + (this.solo.questionBonusXp || 0);
+        const gained =
+          Math.round(baseXp * mult) + (this.solo.questionBonusXp || 0);
         this.solo.earnedXp += gained;
         this.stats.soloCorrectTotal++;
 
@@ -1369,8 +1384,7 @@ createApp({
       if (newLevel > oldLevel) {
         const newlyOpened = this.buildings.filter(
           (b) =>
-            (b.unlockLevel || 1) > oldLevel &&
-            (b.unlockLevel || 1) <= newLevel,
+            (b.unlockLevel || 1) > oldLevel && (b.unlockLevel || 1) <= newLevel,
         );
         if (newlyOpened.length > 0) {
           this.unlockModalData = {
