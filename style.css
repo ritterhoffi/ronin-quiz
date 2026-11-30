@@ -112,11 +112,12 @@ body {
 }
 
 .avatar-circle {
+  position: relative;
   width: 42px;
   height: 42px;
   border-radius: 50%;
   border: 2px solid var(--crimson);
-  overflow: hidden;
+  overflow: visible;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -128,6 +129,7 @@ body {
 .tg-avatar-img {
   width: 100%;
   height: 100%;
+  border-radius: 50%;
   object-fit: cover;
 }
 
@@ -2119,130 +2121,156 @@ body {
 
 .frame-lock-badge {
   position: absolute;
-  bottom: -2px;
-  right: -2px;
+  bottom: -4px;
+  right: -4px;
   font-size: 13px;
   background: var(--card-surface);
   border-radius: 50%;
   padding: 1px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  z-index: 5;
 }
 
-/* 6 САМУРАЙСКИХ РАМОК ДЛЯ АВАТАРКИ */
-.avatar-circle.frame-jade_bamboo {
-  border: 2.5px solid #1f7a4c;
-  box-shadow:
-    0 0 0 2px #bbf7d0,
-    0 2px 8px rgba(31, 122, 76, 0.35);
+/* 5 PNG-РАМОК + 1 ЗАПАСНАЯ CSS-РАМКА */
+.avatar-circle[class*="frame-"] {
+  border-color: transparent;
 }
 
-.avatar-circle.frame-imperial_gold {
-  border: 2.5px solid #d97706;
-  box-shadow:
-    0 0 0 2px #fde047,
-    0 0 12px rgba(234, 179, 8, 0.55);
+.avatar-circle[class*="frame-"]::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  pointer-events: none;
+  z-index: 2;
 }
 
-.avatar-circle.frame-eight_paths {
-  border: 2.5px solid #7c3aed;
-  box-shadow:
-    0 0 0 2px #ddd6fe,
-    0 0 12px rgba(124, 58, 237, 0.45);
+.avatar-circle.frame-jade_bamboo::after {
+  background-image: url("assets/frames/green.png");
 }
 
-.avatar-circle.frame-shogun_crimson {
-  border: 2.5px solid #c63026;
-  box-shadow:
-    0 0 0 2px #fecaca,
-    0 0 12px rgba(198, 48, 38, 0.55);
+.avatar-circle.frame-imperial_gold::after {
+  background-image: url("assets/frames/gold.png");
 }
 
-.avatar-circle.frame-azure_conqueror {
-  border: 2.5px solid #2374ab;
-  box-shadow:
-    0 0 0 2px #bae6fd,
-    0 0 12px rgba(35, 116, 171, 0.5);
+.avatar-circle.frame-eight_paths::after {
+  background-image: url("assets/frames/purple.png");
 }
 
-.avatar-circle.frame-forged_flame {
-  border: 2.5px solid #ea580c;
-  box-shadow:
-    0 0 0 2px #fde047,
-    0 0 14px rgba(234, 88, 12, 0.65);
+.avatar-circle.frame-shogun_crimson::after {
+  background-image: url("assets/frames/red.png");
 }
 
-.ach-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 92px;
-  background: var(--card-surface);
-  border: 1px solid var(--border-ink);
-  border-radius: 16px;
-  padding: 11px;
-  opacity: 0.72;
+.avatar-circle.frame-azure_conqueror::after {
+  background-image: url("assets/frames/blue.png");
 }
 
-.ach-card.unlocked {
-  opacity: 1;
-  border-color: var(--crimson-border);
-  box-shadow: var(--shadow-card);
+/* 6-я рамка пока остаётся на CSS, пока не нарисуешь для неё PNG */
+.avatar-circle.frame-forged_flame::after {
+  background-image: url("assets/frames/fire.png");
 }
 
-.ach-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 68px;
+.avatar-circle.frame-forged_flame::after {
+  display: none;
+}
+/* =========================================================
+   ЗАБЛОКИРОВАННЫЕ ТЕМЫ И ПОДТЕМЫ
+   ========================================================= */
+.topic-module.locked {
+  opacity: 0.68;
+  background: var(--card-surface-alt);
+  border-style: dashed;
 }
 
-.ach-action {
-  width: 68px;
-  display: flex;
-  justify-content: flex-end;
-  flex-shrink: 0;
-}
-
-.equip-btn {
-  width: 100%;
-  text-align: center;
-  background: var(--crimson-soft);
-  border: 1px solid var(--crimson-border);
-  color: var(--crimson);
-  padding: 6px 8px;
-  border-radius: 10px;
-  font-size: 11px;
+.module-lock-pill {
+  background: rgba(30, 26, 24, 0.12);
+  color: var(--ink-secondary);
+  font-size: 10px;
   font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 99px;
 }
 
-.frame-preview-wrap {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+.module-lock-hint {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
 }
 
-.frame-preview-avatar {
-  width: 44px;
-  height: 44px;
+/* ПОЛНОЭКРАННОЕ СВЕТЛОЕ ОКНО ТЕМЫ */
+.building-detail-screen {
+  position: fixed;
+  inset: 0;
+  margin: 0 auto;
+  max-width: 520px;
+  width: 100%;
+  height: 100dvh;
+  overflow-y: auto;
+  background: #fcfaf5;
+  padding: calc(max(56px, var(--safe-top)) + 8px) 16px
+    calc(28px + var(--safe-bottom));
+  border-radius: 0;
+  border: none;
+  z-index: 35;
+  animation: fadeSlideIn 0.2s ease-out;
+}
+
+.detail-top-title {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--ink-primary);
+  margin-bottom: 10px;
+}
+
+.subtopic-card.locked {
+  opacity: 0.65;
+  background: var(--card-surface-alt);
+  border-style: dashed;
   cursor: default;
 }
 
-.frame-req-tag {
-  display: inline-block;
-  margin-top: 4px;
-  font-size: 10px;
-  font-weight: 800;
-  color: var(--gold-ochre);
-  background: var(--gold-soft);
-  padding: 2px 7px;
-  border-radius: 6px;
-  align-self: flex-start;
+.hanko-stamp.locked-stamp {
+  background: var(--ink-muted);
+}
+
+.subtopic-lock-req {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+}
+
+/* =========================================================
+   ПЛАВНЫЕ АНИМАЦИИ ПОЯВЛЕНИЯ В PvP И МОДАЛКАХ
+   ========================================================= */
+.pvp-question-overlay {
+  animation: fadeOverlayIn 0.18s ease-out;
+}
+
+.pvp-modal-card,
+.modal-box {
+  animation: fadeSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fadeOverlayIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }

@@ -11,6 +11,7 @@
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="style.css?v=10" />
+    <link rel="icon" type="image/png" href="assets/bot-avatar.png" />
   </head>
   <body>
     <div
@@ -45,7 +46,12 @@
               alt="Avatar"
               class="tg-avatar-img"
             />
-            <span v-else class="samurai-avatar-fallback">🥷</span>
+            <img
+              v-else
+              src="assets/bot-avatar.png"
+              alt="Ronin"
+              class="tg-avatar-img"
+            />
           </div>
           <div class="profile-info" @click="openNickModal">
             <div class="nickname">
@@ -77,14 +83,14 @@
         <div class="rating-pill">🏆 {{ user.rating }}</div>
       </header>
 
-      <!-- ВКЛАДКА 1: ТЕМЫ (Модульная Bento-сетка в стиле японского свитка) -->
+      <!-- ВКЛАДКА 1: ТЕМЫ (11 дисциплин с открытием по уровню) -->
       <main class="hub-screen" v-if="screen === 'hub'">
         <div class="hub-section-header">
           <div>
             <h2 class="hub-title">Путь знаний</h2>
             <p class="hub-subtitle">Выберите дисциплину для испытания</p>
           </div>
-          <span class="hub-seal-tag">8 тем</span>
+          <span class="hub-seal-tag">{{ buildings.length }} тем</span>
         </div>
 
         <div class="bento-grid">
@@ -92,15 +98,23 @@
             v-for="item in buildings"
             :key="item.id"
             class="topic-module"
-            :class="'accent-' + item.id"
+            :class="['accent-' + item.id, { locked: !isBuildingUnlocked(item) }]"
             @click="openBuildingScreen(item)"
           >
             <span class="scroll-corner tl"></span>
             <span class="scroll-corner br"></span>
 
             <div class="module-top">
-              <div class="module-icon-badge">{{ item.icon }}</div>
-              <span class="module-arrow">→</span>
+              <div class="module-icon-badge">
+                <span v-if="isBuildingUnlocked(item)">{{ item.icon }}</span>
+                <span v-else>🔒</span>
+              </div>
+              <span class="module-arrow" v-if="isBuildingUnlocked(item)"
+                >→</span
+              >
+              <span class="module-lock-pill" v-else
+                >Ур. {{ item.unlockLevel }}</span
+              >
             </div>
 
             <div class="module-body">
@@ -108,7 +122,7 @@
               <div class="module-desc">{{ item.shortDesc }}</div>
             </div>
 
-            <div class="module-footer">
+            <div class="module-footer" v-if="isBuildingUnlocked(item)">
               <div class="module-prog-row">
                 <span>{{ getBuildingProgressText(item.id) }}</span>
                 <span class="module-prog-pct"
@@ -122,27 +136,28 @@
                 ></div>
               </div>
             </div>
+            <div class="module-footer" v-else>
+              <div class="module-lock-hint">
+                Откроется на {{ item.unlockLevel }}-м уровне
+              </div>
+            </div>
           </div>
         </div>
       </main>
 
-      <!-- ПОЛНОЭКРАННОЕ ОКНО ТЕМЫ: 7 ПОДТЕМ-ПЕЧАТЕЙ -->
+      <!-- ПОЛНОЭКРАННОЕ СВЕТЛОЕ ОКНО ТЕМЫ (БЕЗ КНОПКИ «К ТЕМАМ», С НАТИВНОЙ «НАЗАД» В ТГ) -->
       <section
         class="building-detail-screen"
         :class="'theme-' + activeBuilding.id"
         v-if="screen === 'building_detail' && activeBuilding"
       >
-        <div class="solo-header">
-          <button class="back-btn" @click="screen = 'hub'">← К темам</button>
-          <div class="floor-counter">{{ activeBuilding.name }}</div>
-          <div class="header-spacer"></div>
-        </div>
+        <div class="detail-top-title">{{ activeBuilding.name }}</div>
 
         <div class="building-hero">
           <div class="detail-emblem-badge">{{ activeBuilding.icon }}</div>
           <p class="building-desc">{{ activeBuilding.desc }}</p>
           <div class="tower-rules-pill">
-            10 вопросов по сложности • ❤️ 3 жизни
+            10 этажей по 10 вопросов • ❤️ 3 жизни на этаж
           </div>
         </div>
 
@@ -152,21 +167,31 @@
             :key="sub.name"
             class="subtopic-card"
             :class="{
-              mastered: sub.done >= sub.total && sub.total > 0,
+              locked: sub.locked,
+              mastered: !sub.locked && sub.done >= sub.total && sub.total > 0,
               'is-wide': idx === activeBuildingSubtopics.length - 1 && activeBuildingSubtopics.length % 2 === 1
             }"
             @click="startSoloSubtopic(sub)"
           >
             <div class="subtopic-top">
-              <span class="hanko-stamp"> {{ sub.done }}/{{ sub.total }} </span>
+              <span class="hanko-stamp" v-if="!sub.locked">
+                Эт. {{ sub.currentFloor }}/10
+              </span>
+              <span class="hanko-stamp locked-stamp" v-else>🔒 Закрыто</span>
+
               <span
                 class="mastered-tag"
-                v-if="sub.done >= sub.total && sub.total > 0"
+                v-if="!sub.locked && sub.done >= sub.total && sub.total > 0"
                 >Пройдено</span
               >
-              <span class="subtopic-go" v-else>Начать →</span>
+              <span class="subtopic-go" v-else-if="!sub.locked"
+                >{{ sub.done }}/{{ sub.total }} →</span
+              >
             </div>
             <div class="subtopic-title">{{ sub.name }}</div>
+            <div class="subtopic-lock-req" v-if="sub.locked">
+              Изучите {{ sub.reqSeen }} вопросов в теме
+            </div>
           </div>
         </div>
       </section>

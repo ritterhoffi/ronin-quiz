@@ -37,14 +37,20 @@ const PROVINCE_NAMES = {
 
 const ALL_CATEGORY_IDS = [
   "math",
-  "philosophy",
   "history",
+  "geography",
+  "biology",
   "physics",
   "psychology",
-  "biology",
-  "geography",
+  "sport",
+  "art",
+  "logic",
+  "philosophy",
   "tech",
 ];
+
+// Пороги открытия 7 подтем внутри одной темы (по числу изученных вопросов в этой теме)
+const SUBTOPIC_UNLOCK_THRESHOLDS = [0, 0, 10, 20, 35, 50, 70];
 
 const SUBTOPICS_BY_CATEGORY = {
   math: [
@@ -56,23 +62,32 @@ const SUBTOPICS_BY_CATEGORY = {
     "Математический анализ",
     "Криптография и шифры",
   ],
-  philosophy: [
-    "Античная мудрость",
-    "Этика и мораль",
-    "Логика и познание",
-    "Восточная философия",
-    "Философия Нового времени",
-    "Экзистенциализм",
-    "Философия науки и сознания",
-  ],
   history: [
+    "История России",
     "Древний мир",
     "Средневековье",
-    "Эпоха Сёгуната",
     "Новое время",
     "Новейшая история",
     "Великие открытия",
     "Полководцы и битвы",
+  ],
+  geography: [
+    "Страны и столицы",
+    "Горы, реки и океаны",
+    "Климат и природные зоны",
+    "Народы и культуры",
+    "Экономическая география",
+    "Чудеса света и рекорды",
+    "Картография и навигация",
+  ],
+  biology: [
+    "Генетика и ДНК",
+    "Анатомия человека",
+    "Эволюция и отбор",
+    "Зоология и мир животных",
+    "Ботаника и экосистемы",
+    "Микробиология и вирусы",
+    "Нейробиология и мозг",
   ],
   physics: [
     "Механика",
@@ -92,29 +107,47 @@ const SUBTOPICS_BY_CATEGORY = {
     "Нейропсихология",
     "Психология переговоров",
   ],
-  biology: [
-    "Генетика и ДНК",
-    "Анатомия человека",
-    "Эволюция и отбор",
-    "Зоология и мир животных",
-    "Ботаника и экосистемы",
-    "Микробиология и вирусы",
-    "Нейробиология и мозг",
+  sport: [
+    "Футбол",
+    "Олимпийские игры",
+    "Единоборства",
+    "Баскетбол",
+    "Теннис",
+    "Авто- и мотоспорт",
+    "Зимние виды спорта",
   ],
-  geography: [
-    "Страны и столицы",
-    "Горы, реки и океаны",
-    "Климат и природные зоны",
-    "Народы и культуры",
-    "Экономическая география",
-    "Чудеса света и рекорды",
-    "Картография и навигация",
+  art: [
+    "Живопись",
+    "Скульптура и архитектура",
+    "Литература",
+    "Мифология",
+    "Кино и театр",
+    "Музыка",
+    "Шедевры мировой культуры",
+  ],
+  logic: [
+    "Загадки и головоломки",
+    "Ребусы и шифры",
+    "Логические задачи",
+    "Вопросы на эрудицию",
+    "Закономерности и числа",
+    "Парадоксы мышления",
+    "Стратегия и тактика",
+  ],
+  philosophy: [
+    "Античная мудрость",
+    "Этика и мораль",
+    "Логика и познание",
+    "Восточная философия",
+    "Философия Нового времени",
+    "Экзистенциализм",
+    "Философия науки и сознания",
   ],
   tech: [
     "История компьютеров",
     "Искусственный интеллект",
     "Космонавтика и ракеты",
-    "Роботехника и механика",
+    "Робототехника и механика",
     "Интернет и кибербезопасность",
     "Энергетика будущего",
     "Великие изобретения",
@@ -153,27 +186,39 @@ createApp({
           id: "math",
           name: "Математика",
           icon: "🔭",
+          unlockLevel: 1,
           shortDesc: "Числа, логика и вероятности",
           desc: "Точные науки, законы чисел, геометрия, анализ и комбинаторные задачи",
-        },
-        {
-          id: "philosophy",
-          name: "Философия",
-          icon: "⛩️",
-          shortDesc: "Мудрость, этика и познание",
-          desc: "Античные школы, восточные учения и поиск фундаментальных истин",
         },
         {
           id: "history",
           name: "История",
           icon: "📜",
-          shortDesc: "Эпохи, династии и битвы",
-          desc: "От древних цивилизаций и самурайской Японии до новейшего времени",
+          unlockLevel: 1,
+          shortDesc: "Россия, эпохи и великие битвы",
+          desc: "История России, древние цивилизации, средневековье и новейшее время",
+        },
+        {
+          id: "geography",
+          name: "География",
+          icon: "🌍",
+          unlockLevel: 1,
+          shortDesc: "Страны, океаны и рекорды",
+          desc: "Континенты, столицы мира, природные стихии и культурное многообразие",
+        },
+        {
+          id: "biology",
+          name: "Биология",
+          icon: "🧬",
+          unlockLevel: 1,
+          shortDesc: "Генетика, эволюция и природа",
+          desc: "Строение живых организмов, тайны ДНК, экосистемы и нейробиология",
         },
         {
           id: "physics",
           name: "Физика",
           icon: "⚙️",
+          unlockLevel: 5,
           shortDesc: "Силы, энергия и кванты",
           desc: "Законы механики, электричество, оптика, космос и строение материи",
         },
@@ -181,27 +226,47 @@ createApp({
           id: "psychology",
           name: "Психология",
           icon: "🦊",
+          unlockLevel: 5,
           shortDesc: "Разум, память и поведение",
           desc: "Когнитивные искажения, нейропсихология и тайны человеческого мышления",
         },
         {
-          id: "biology",
-          name: "Биология",
-          icon: "🧬",
-          shortDesc: "Генетика, эволюция и природа",
-          desc: "Строение живых организмов, тайны ДНК, экосистемы и нейробиология",
+          id: "sport",
+          name: "Спорт",
+          icon: "🏅",
+          unlockLevel: 5,
+          shortDesc: "Футбол, Олимпиада и единоборства",
+          desc: "Великие турниры, рекорды, легенды футбола, баскетбола и боевых искусств",
         },
         {
-          id: "geography",
-          name: "География",
-          icon: "🌍",
-          shortDesc: "Страны, океаны и рекорды",
-          desc: "Континенты, столицы мира, природные стихии и культурное многообразие",
+          id: "art",
+          name: "Искусство",
+          icon: "🎨",
+          unlockLevel: 7,
+          shortDesc: "Живопись, мифы и литература",
+          desc: "Шедевры живописи, архитектуры, литературы, мифологии, кино и музыки",
+        },
+        {
+          id: "logic",
+          name: "Логика",
+          icon: "🧩",
+          unlockLevel: 7,
+          shortDesc: "Загадки, шифры и эрудиция",
+          desc: "Головоломки, ребусы, парадоксы мышления и задачи на смекалку",
+        },
+        {
+          id: "philosophy",
+          name: "Философия",
+          icon: "⛩️",
+          unlockLevel: 10,
+          shortDesc: "Мудрость, этика и познание",
+          desc: "Античные школы, восточные учения и поиск фундаментальных истин",
         },
         {
           id: "tech",
           name: "Технологии",
           icon: "💻",
+          unlockLevel: 10,
           shortDesc: "ИИ, космос и изобретения",
           desc: "От первых механизмов до нейросетей, робототехники и освоения космоса",
         },
@@ -308,8 +373,8 @@ createApp({
         {
           id: "polymath",
           icon: "📜",
-          title: "Мудрец восьми путей",
-          desc: "Изучите хотя бы по 1 вопросу во всех 8 дисциплинах",
+          title: "Мудрец одиннадцати путей",
+          desc: "Изучите хотя бы по 1 вопросу во всех 11 дисциплинах",
           current: distinctCatsVisited,
           target: this.buildings.length,
           unlocked: distinctCatsVisited >= this.buildings.length,
@@ -365,7 +430,7 @@ createApp({
         {
           id: "eight_paths",
           achId: "polymath",
-          title: "Аметист Восьми Путей",
+          title: "Аметист Одиннадцати Путей",
           desc: "Мистическое пурпурное свечение мудреца",
         },
         {
@@ -528,7 +593,19 @@ createApp({
   },
   watch: {
     screen(newScreen) {
-      document.body.style.overflow = newScreen === "pvp_battle" ? "hidden" : "";
+      document.body.style.overflow =
+        newScreen === "pvp_battle" || newScreen === "building_detail"
+          ? "hidden"
+          : "";
+
+      const tgBack = window.Telegram?.WebApp?.BackButton;
+      if (tgBack) {
+        if (["building_detail", "solo", "solo_result"].includes(newScreen)) {
+          tgBack.show();
+        } else {
+          tgBack.hide();
+        }
+      }
     },
   },
   async mounted() {
@@ -549,6 +626,13 @@ createApp({
         await this.joinPvpRoom();
       }
     }
+    const tgBack = window.Telegram?.WebApp?.BackButton;
+    if (tgBack) {
+      tgBack.onClick(() => this.handleTgBack());
+    }
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") this.handleTgBack();
+    });
   },
   methods: {
     getProvinceName(cellId) {
@@ -757,17 +841,36 @@ createApp({
       return `Изучено: ${seen.length}`;
     },
 
+    handleTgBack() {
+      if (this.screen === "solo" || this.screen === "solo_result") {
+        this.screen = "building_detail";
+      } else if (this.screen === "building_detail") {
+        this.screen = "hub";
+      }
+    },
+
+    isBuildingUnlocked(building) {
+      return this.user.level >= (building.unlockLevel || 1);
+    },
+
     getBuildingProgressPercent(catId) {
       const seen = JSON.parse(
         localStorage.getItem(
           `seen_questions_${this.user.telegram_id}_${catId}`,
         ) || "[]",
       );
-      const targetPool = 210;
+      const targetPool = 700; // 7 подтем * 100 вопросов
       return Math.min(100, Math.round((seen.length / targetPool) * 100));
     },
 
     async openBuildingScreen(building) {
+      if (!this.isBuildingUnlocked(building)) {
+        alert(
+          `Тема «${building.name}» откроется на ${building.unlockLevel}-м уровне!`,
+        );
+        return;
+      }
+
       this.activeBuilding = building;
       const subNames = SUBTOPICS_BY_CATEGORY[building.id] || ["Общий курс"];
       const seenIds = JSON.parse(
@@ -782,13 +885,23 @@ createApp({
         .eq("category", building.id);
 
       const allQ = data || [];
-      this.activeBuildingSubtopics = subNames.map((name) => {
+      const totalSeenInTopic = seenIds.length;
+
+      this.activeBuildingSubtopics = subNames.map((name, idx) => {
         const matching = allQ.filter((q) => q.subtopic === name);
         const done = matching.filter((q) => seenIds.includes(q.id)).length;
+        const total = matching.length || 100;
+        const reqSeen = SUBTOPIC_UNLOCK_THRESHOLDS[idx] ?? 0;
+        const locked = totalSeenInTopic < reqSeen;
+        const currentFloor = Math.min(10, Math.floor(done / 10) + 1);
+
         return {
           name,
           done,
-          total: matching.length || 30,
+          total,
+          reqSeen,
+          locked,
+          currentFloor,
         };
       });
 
@@ -796,6 +909,13 @@ createApp({
     },
 
     async startSoloSubtopic(subObj) {
+      if (subObj.locked) {
+        alert(
+          `Подтема откроется после изучения ${subObj.reqSeen} вопросов в теме «${this.activeBuilding.name}»!`,
+        );
+        return;
+      }
+
       const building = this.activeBuilding;
       let { data, error } = await supabaseClient
         .from("questions")
@@ -826,14 +946,15 @@ createApp({
 
       const shuffle = (arr) => [...arr].sort(() => 0.5 - Math.random());
 
+      // Повышенная доля простых вопросов: 5 лёгких, 3 средних, 2 сложных
       const lvl1 = shuffle(available.filter((q) => q.difficulty === 1));
       const lvl2 = shuffle(available.filter((q) => q.difficulty === 2));
       const lvl3 = shuffle(available.filter((q) => q.difficulty >= 3));
 
       let selected = [
-        ...lvl1.slice(0, 3),
-        ...lvl2.slice(0, 4),
-        ...lvl3.slice(0, 3),
+        ...lvl1.slice(0, 5),
+        ...lvl2.slice(0, 3),
+        ...lvl3.slice(0, 2),
       ];
 
       if (selected.length < 10) {
