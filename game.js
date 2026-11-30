@@ -164,6 +164,10 @@ createApp({
       nickInput: "",
       showCrestPicker: false,
       hasUnseenAchievement: false,
+      hasUnseenFrame: false,
+      unlockModalData: null,
+      seenUnlockedTopics: [],
+      seenUnlockedSubtopics: [],
       toastAchievement: null,
       user: {
         telegram_id: 999999,
@@ -334,6 +338,9 @@ createApp({
   computed: {
     isMainNavScreen() {
       return ["hub", "pvp_lobby", "achievements"].includes(this.screen);
+    },
+    hasAnyNewTopicOrSubtopic() {
+      return this.buildings.some((b) => this.hasTopicNotification(b));
     },
     nextLevelXp() {
       return Math.round(100 * Math.pow(this.user.level, 1.5));
@@ -670,6 +677,25 @@ createApp({
 
       const equippedFrame = localStorage.getItem(`equipped_frame_${uid}`);
       if (equippedFrame) this.user.equipped_frame = equippedFrame;
+
+      const savedSeenTopics = JSON.parse(
+        localStorage.getItem(`seen_topics_${uid}`) || "null",
+      );
+      if (savedSeenTopics) {
+        this.seenUnlockedTopics = savedSeenTopics;
+      } else {
+        this.seenUnlockedTopics = this.buildings
+          .filter((b) => this.isBuildingUnlocked(b))
+          .map((b) => b.id);
+        localStorage.setItem(
+          `seen_topics_${uid}`,
+          JSON.stringify(this.seenUnlockedTopics),
+        );
+      }
+
+      this.seenUnlockedSubtopics = JSON.parse(
+        localStorage.getItem(`seen_subtopics_${uid}`) || "[]",
+      );
     },
 
     saveStatsAndCheckAchievements() {
@@ -685,6 +711,7 @@ createApp({
         if (!prevUnlocked.has(ach.id)) {
           prevUnlocked.add(ach.id);
           this.hasUnseenAchievement = true;
+          this.hasUnseenFrame = true;
           this.toastAchievement = ach;
           if (!this.user.equipped_achievement) {
             this.equipAchievement(ach.id);
@@ -863,6 +890,50 @@ createApp({
       return Math.min(100, Math.round((seen.length / targetPool) * 100));
     },
 
+    hasTopicNotification(building) {
+      if (!this.isBuildingUnlocked(building)) return false;
+      if (!this.seenUnlockedTopics.includes(building.id)) return true;
+
+      const seenIds = JSON.parse(
+        localStorage.getItem(
+          `seen_questions_${this.user.telegram_id}_${building.id}`,
+        ) || "[]",
+      );
+      const subNames = SUBTOPICS_BY_CATEGORY[building.id] || [];
+      return subNames.some((name, idx) => {
+        const reqSeen = SUBTOPIC_UNLOCK_THRESHOLDS[idx] ?? 0;
+        if (reqSeen === 0 || seenIds.length < reqSeen) return false;
+        const key = `${building.id}::${name}`;
+        return !this.seenUnlockedSubtopics.includes(key);
+      });
+    },
+
+    isSubtopicNew(catId, sub) {
+      if (sub.locked || sub.reqSeen === 0) return false;
+      return !this.seenUnlockedSubtopics.includes(`${catId}::${sub.name}`);
+    },
+
+    markTopicSeen(catId) {
+      if (!this.seenUnlockedTopics.includes(catId)) {
+        this.seenUnlockedTopics.push(catId);
+        localStorage.setItem(
+          `seen_topics_${this.user.telegram_id}`,
+          JSON.stringify(this.seenUnlockedTopics),
+        );
+      }
+    },
+
+    markSubtopicSeen(catId, subName) {
+      const key = `${catId}::${subName}`;
+      if (!this.seenUnlockedSubtopics.includes(key)) {
+        this.seenUnlockedSubtopics.push(key);
+        localStorage.setItem(
+          `seen_subtopics_${this.user.telegram_id}`,
+          JSON.stringify(this.seenUnlockedSubtopics),
+        );
+      }
+    },
+
     async openBuildingScreen(building) {
       if (!this.isBuildingUnlocked(building)) {
         alert(
@@ -871,6 +942,7 @@ createApp({
         return;
       }
 
+      this.markTopicSeen(building.id);
       this.activeBuilding = building;
       const subNames = SUBTOPICS_BY_CATEGORY[building.id] || ["Общий курс"];
       const seenIds = JSON.parse(
@@ -916,6 +988,7 @@ createApp({
         return;
       }
 
+      this.markSubtopicSeen(this.activeBuilding.id, subObj.name);
       const building = this.activeBuilding;
       let { data, error } = await supabaseClient
         .from("questions")
@@ -1045,6 +1118,7 @@ createApp({
     },
 
     async awardXp(amount, ratingDelta = 0) {
+      const oldLevel = this.user.level;
       let newXp = this.user.xp + amount;
       let newLevel = this.user.level;
       let newRating = Math.max(0, this.user.rating + ratingDelta);
@@ -1057,6 +1131,20 @@ createApp({
       this.user.xp = newXp;
       this.user.level = newLevel;
       this.user.rating = newRating;
+
+      if (newLevel > oldLevel) {
+        const newlyOpened = this.buildings.filter(
+          (b) =>
+            (b.unlockLevel || 1) > oldLevel &&
+            (b.unlockLevel || 1) <= newLevel,
+        );
+        if (newlyOpened.length > 0) {
+          this.unlockModalData = {
+            level: newLevel,
+            topics: newlyOpened,
+          };
+        }
+      }
 
       await supabaseClient
         .from("users")

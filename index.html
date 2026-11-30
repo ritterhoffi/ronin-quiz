@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="style.css?v=10" />
+    <link rel="stylesheet" href="style.css?v=14" />
     <link rel="icon" type="image/png" href="bot-avatar.png" />
   </head>
   <body>
@@ -48,7 +48,7 @@
             />
             <img
               v-else
-              src="assets/bot-avatar.png"
+              src="bot-avatar.png"
               alt="Ronin"
               class="tg-avatar-img"
             />
@@ -103,6 +103,10 @@
           >
             <span class="scroll-corner tl"></span>
             <span class="scroll-corner br"></span>
+            <span
+              class="notify-dot card-dot"
+              v-if="hasTopicNotification(item)"
+            ></span>
 
             <div class="module-top">
               <div class="module-icon-badge">
@@ -173,6 +177,10 @@
             }"
             @click="startSoloSubtopic(sub)"
           >
+            <span
+              class="notify-dot card-dot"
+              v-if="isSubtopicNew(activeBuilding.id, sub)"
+            ></span>
             <div class="subtopic-top">
               <span class="hanko-stamp" v-if="!sub.locked">
                 Эт. {{ sub.currentFloor }}/10
@@ -406,10 +414,12 @@
             <button
               type="button"
               class="hof-tab-btn"
+              style="position: relative"
               :class="{ active: hallOfFameTab === 'frames' }"
-              @click="hallOfFameTab = 'frames'"
+              @click="hallOfFameTab = 'frames'; hasUnseenFrame = false"
             >
               🖼️ Рамка
+              <span class="notify-dot tab-dot" v-if="hasUnseenFrame"></span>
             </button>
           </div>
         </div>
@@ -473,7 +483,12 @@
                   alt="Avatar"
                   class="tg-avatar-img"
                 />
-                <span v-else class="samurai-avatar-fallback">🥷</span>
+                <img
+                  v-else
+                  src="bot-avatar.png"
+                  alt="Ronin"
+                  class="tg-avatar-img"
+                />
               </div>
               <span class="frame-lock-badge" v-if="!fr.unlocked">🔒</span>
             </div>
@@ -507,6 +522,7 @@
         >
           <span class="nav-ico">📜</span>
           <span class="nav-txt">Темы</span>
+          <span class="nav-dot" v-if="hasAnyNewTopicOrSubtopic"></span>
         </button>
 
         <button
@@ -591,6 +607,32 @@
         </div>
       </div>
 
+      <!-- МОДАЛЬНОЕ ОКНО 3: ОТКРЫТЫ НОВЫЕ ДИСЦИПЛИНЫ -->
+      <div
+        class="modal-backdrop"
+        v-if="unlockModalData"
+        @click.self="unlockModalData = null"
+      >
+        <div class="modal-box unlock-modal-box">
+          <div class="unlock-celebrate-icon">🎉</div>
+          <h3>Уровень {{ unlockModalData.level }} достигнут!</h3>
+          <p class="sub-text">Открыты новые дисциплины:</p>
+          <div class="unlocked-topics-list">
+            <div
+              class="unlocked-topic-chip"
+              v-for="t in unlockModalData.topics"
+              :key="t.id"
+            >
+              <span>{{ t.icon }}</span>
+              <strong>{{ t.name }}</strong>
+            </div>
+          </div>
+          <button class="primary-btn" @click="unlockModalData = null">
+            Отлично!
+          </button>
+        </div>
+      </div>
+
       <!-- ЭКРАН 5: ПОЛЕ БОЯ PvP-ДУЭЛИ (ФИКСИРОВАННЫЙ ЭКРАН С КАРТОЙ) -->
       <section
         class="pvp-battle"
@@ -599,7 +641,7 @@
       >
         <!-- ФОНОВЫЙ СЛОЙ КАРТЫ СВИТКА -->
         <img
-          src="./battle-bg.jpg?v=10"
+          src="./battle-bg.jpg?v=14"
           alt=""
           class="battle-bg-img"
           onerror="this.style.display = 'none'"
@@ -991,7 +1033,7 @@
       </section>
     </div>
 
-    <script src="config.js?v=10"></script>
-    <script src="game.js?v=10"></script>
+    <script src="config.js?v=14"></script>
+    <script src="game.js?v=14"></script>
   </body>
 </html>

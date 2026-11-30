@@ -2270,3 +2270,145 @@ body {
     transform: translateY(0) scale(1);
   }
 }
+/* =========================================================
+   КРАСНЫЕ ТОЧКИ УВЕДОМЛЕНИЙ И ОКНО ОТКРЫТИЯ ТЕМ
+   ========================================================= */
+.notify-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--crimson);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 2px rgba(198, 48, 38, 0.25);
+  pointer-events: none;
+  animation: dotPulse 1.8s infinite ease-in-out;
+}
+
+.card-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+}
+
+.tab-dot {
+  position: absolute;
+  top: 6px;
+  right: 12px;
+}
+
+.subtopic-card {
+  position: relative;
+}
+
+@keyframes dotPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 2px rgba(198, 48, 38, 0.25);
+  }
+  50% {
+    transform: scale(1.15);
+    box-shadow: 0 0 0 4px rgba(198, 48, 38, 0.12);
+  }
+}
+
+.unlock-celebrate-icon {
+  font-size: 42px;
+  margin-bottom: 6px;
+  animation: iconPop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.unlocked-topics-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+
+.unlocked-topic-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--bg-parchment-top);
+  border: 1px solid var(--crimson-border);
+  font-size: 14px;
+  color: var(--ink-primary);
+}
+
+/* =========================================================
+   ПЛАВНЫЕ АНИМАЦИИ В PvP (ВОПРОС, СРАВНЕНИЕ, ИТОГ РАУНДА, ФИНАЛ)
+   ========================================================= */
+.pvp-question-overlay {
+  animation: fadeOverlayIn 0.2s ease-out;
+}
+
+.pvp-modal-card {
+  animation: modalRiseIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.castle-duel-reveal {
+  animation: revealExpand 0.28s ease-out;
+}
+
+.round-summary-card {
+  animation: summarySlideUp 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.result-card {
+  animation: modalRiseIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.result-big-icon {
+  animation: iconPop 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes modalRiseIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes revealExpand {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes summarySlideUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes iconPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  70% {
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
