@@ -36,6 +36,7 @@ const PROVINCE_NAMES = {
 };
 
 const ALL_CATEGORY_IDS = [
+  "concepts",
   "math",
   "history",
   "geography",
@@ -53,6 +54,13 @@ const ALL_CATEGORY_IDS = [
 const SUBTOPIC_UNLOCK_THRESHOLDS = [0, 0, 10, 20, 35, 50, 70];
 
 const SUBTOPICS_BY_CATEGORY = {
+  concepts: [
+    "Когнитивные искажения",
+    "Логические уловки",
+    "Философские бритвы и мысленные эксперименты",
+    "Теория игр и принятие решений",
+    "Исторические механизмы",
+  ],
   math: [
     "Арифметика и числа",
     "Алгебра",
@@ -188,6 +196,14 @@ createApp({
       recentOpponents: [],
       buildings: [
         {
+          id: "concepts",
+          name: "База концепций",
+          icon: "🧠",
+          unlockLevel: 1,
+          shortDesc: "Кейсы: искажения, уловки, теория игр",
+          desc: "Разбор реальных ситуаций: угадайте, какой психологический эффект, уловка или принцип сработал",
+        },
+        {
           id: "math",
           name: "Математика",
           icon: "🔭",
@@ -282,19 +298,6 @@ createApp({
         cut: 2,
         wind: 1,
         shield: 1,
-      },
-      onInputFocus(e) {
-        this.isInputFocused = true;
-        const target = e.target;
-        setTimeout(() => {
-          target?.scrollIntoView({ behavior: "smooth", block: "center" });
-        }, 300);
-      },
-
-      onInputBlur() {
-        setTimeout(() => {
-          this.isInputFocused = false;
-        }, 150);
       },
       solo: {
         subtopicName: "",
@@ -408,8 +411,8 @@ createApp({
         {
           id: "polymath",
           icon: "📜",
-          title: "Мудрец одиннадцати путей",
-          desc: "Изучите хотя бы по 1 вопросу во всех 11 дисциплинах",
+          title: "Мудрец всех путей",
+          desc: "Изучите хотя бы по 1 вопросу во всех дисциплинах",
           current: distinctCatsVisited,
           target: this.buildings.length,
           unlocked: distinctCatsVisited >= this.buildings.length,
@@ -1089,8 +1092,23 @@ createApp({
           `seen_questions_${this.user.telegram_id}_${catId}`,
         ) || "[]",
       );
-      const targetPool = 700; // 7 подтем * 100 вопросов
+      const subCount = (SUBTOPICS_BY_CATEGORY[catId] || []).length || 7;
+      const targetPool = subCount * 100;
       return Math.min(100, Math.round((seen.length / targetPool) * 100));
+    },
+
+    onInputFocus(e) {
+      this.isInputFocused = true;
+      const target = e.target;
+      setTimeout(() => {
+        target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 300);
+    },
+
+    onInputBlur() {
+      setTimeout(() => {
+        this.isInputFocused = false;
+      }, 150);
     },
 
     hasTopicNotification(building) {
@@ -1297,8 +1315,7 @@ createApp({
         this.solo.completedFloors++;
         const baseXp = this.isGuardianFloor ? 20 : 10;
         const mult = this.soloMultiplier;
-        const gained =
-          Math.round(baseXp * mult) + (this.solo.questionBonusXp || 0);
+        const gained = Math.round(baseXp * mult) + (this.solo.questionBonusXp || 0);
         this.solo.earnedXp += gained;
         this.stats.soloCorrectTotal++;
 
@@ -1384,7 +1401,8 @@ createApp({
       if (newLevel > oldLevel) {
         const newlyOpened = this.buildings.filter(
           (b) =>
-            (b.unlockLevel || 1) > oldLevel && (b.unlockLevel || 1) <= newLevel,
+            (b.unlockLevel || 1) > oldLevel &&
+            (b.unlockLevel || 1) <= newLevel,
         );
         if (newlyOpened.length > 0) {
           this.unlockModalData = {

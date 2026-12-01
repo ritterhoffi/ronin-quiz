@@ -2654,3 +2654,72 @@ body {
   width: calc(100% - 24px);
   z-index: 15;
 }
+/* =========================================================
+   ОСОБАЯ КАРТОЧКА: БАЗА КОНЦЕПЦИЙ (ТЁМНЫЙ ЛАК И ЗОЛОТО)
+   ========================================================= */
+.topic-module.accent-concepts {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #26201d 0%, #171311 100%);
+  border: 1.5px solid #c9a255;
+  box-shadow:
+    0 8px 22px rgba(23, 19, 17, 0.22),
+    inset 0 0 0 1px rgba(255, 224, 150, 0.14);
+}
+
+.topic-module.accent-concepts .scroll-corner {
+  border-color: #d4af37;
+}
+
+.topic-module.accent-concepts .module-icon-badge {
+  background: linear-gradient(
+    135deg,
+    rgba(212, 175, 55, 0.24),
+    rgba(198, 48, 38, 0.22)
+  );
+  border: 1px solid rgba(212, 175, 55, 0.45);
+}
+
+.topic-module.accent-concepts .module-name {
+  color: #fdf6e7;
+  font-size: 16.5px;
+}
+
+.topic-module.accent-concepts .module-desc {
+  color: rgba(243, 236, 225, 0.78);
+}
+
+.topic-module.accent-concepts .module-arrow {
+  color: #e5c16c;
+}
+
+.topic-module.accent-concepts .module-prog-row {
+  color: rgba(243, 236, 225, 0.75);
+}
+
+.topic-module.accent-concepts .module-prog-pct {
+  color: #f3d27a;
+}
+
+.topic-module.accent-concepts .module-prog-bg {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.topic-module.accent-concepts .module-prog-fill {
+  background: linear-gradient(90deg, #c99738, #f4d37e);
+}
+
+.special-topic-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  margin-right: 8px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: rgba(212, 175, 55, 0.16);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: #f4d37e;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+}

@@ -113,6 +113,9 @@
                 <span v-if="isBuildingUnlocked(item)">{{ item.icon }}</span>
                 <span v-else>🔒</span>
               </div>
+              <span class="special-topic-badge" v-if="item.id === 'concepts'">
+                ✦ КЕЙСЫ
+              </span>
               <span class="module-arrow" v-if="isBuildingUnlocked(item)"
                 >→</span
               >
