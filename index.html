@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="style.css?v=15" />
+    <link rel="stylesheet" href="style.css?v=17" />
     <link rel="icon" type="image/png" href="bot-avatar.png" />
   </head>
   <body>
@@ -115,6 +115,12 @@
               </div>
               <span class="special-topic-badge" v-if="item.id === 'concepts'">
                 ✦ КЕЙСЫ
+              </span>
+              <span
+                class="special-topic-badge influence-badge"
+                v-else-if="item.id === 'influence'"
+              >
+                ✦ ПРАКТИКА
               </span>
               <span class="module-arrow" v-if="isBuildingUnlocked(item)"
                 >→</span
@@ -239,10 +245,7 @@
           <div class="guardian-banner" v-if="isGuardianFloor">
             👹 СТРАЖ ЭТАЖА • Двойной опыт!
           </div>
-          <div
-            class="shield-active-banner"
-            v-if="solo.shieldActive && !solo.answered"
-          >
+          <div class="shield-active-banner" v-if="solo.shieldActive && !solo.answered">
             🛡️ Щит Стойкости активен — жизнь защищена
           </div>
 
@@ -327,10 +330,7 @@
           <div class="explanation-box" v-if="solo.answered">
             <div class="result-status" :class="solo.isCorrect ? 'win' : 'lose'">
               <span v-if="solo.isCorrect"
-                >Верно!
-                <template v-if="solo.streak >= 3"
-                  >(🔥 Серия {{ solo.streak }})</template
-                ></span
+                >Верно! <template v-if="solo.streak >= 3">(🔥 Серия {{ solo.streak }})</template></span
               >
               <span v-else-if="solo.shieldSaved"
                 >🛡️ Щит спас жизнь! Ошибка без потери сердца</span
@@ -349,10 +349,7 @@
         </div>
 
         <!-- СОБЫТИЕ 1: РАЗВИЛКА (ПОСЛЕ 3-ГО ВОПРОСА) -->
-        <div
-          class="modal-backdrop"
-          v-if="solo.eventModal && solo.eventModal.type === 'fork'"
-        >
+        <div class="modal-backdrop" v-if="solo.eventModal && solo.eventModal.type === 'fork'">
           <div class="modal-box event-modal-box">
             <div class="event-icon">⛩️</div>
             <h3>Развилка пути</h3>
@@ -371,17 +368,12 @@
         </div>
 
         <!-- СОБЫТИЕ 2: ТРИ ДВЕРИ СЁДЗИ (ПОСЛЕ 7-ГО ВОПРОСА) -->
-        <div
-          class="modal-backdrop"
-          v-if="solo.eventModal && solo.eventModal.type === 'doors'"
-        >
+        <div class="modal-backdrop" v-if="solo.eventModal && solo.eventModal.type === 'doors'">
           <div class="modal-box event-modal-box">
             <template v-if="solo.eventModal.picked === null">
               <div class="event-icon">🚪</div>
               <h3>Три двери сёдзи</h3>
-              <p class="sub-text">
-                За одной — чай и отдых, за другой — свиток, за третьей — засада:
-              </p>
+              <p class="sub-text">За одной — чай и отдых, за другой — свиток, за третьей — засада:</p>
               <div class="shoji-doors-grid">
                 <button
                   v-for="(d, idx) in 3"
@@ -775,7 +767,7 @@
       >
         <!-- ФОНОВЫЙ СЛОЙ КАРТЫ СВИТКА -->
         <img
-          src="./battle-bg.jpg?v=15"
+          src="./battle-bg.jpg?v=17"
           alt=""
           class="battle-bg-img"
           onerror="this.style.display = 'none'"
@@ -1167,7 +1159,7 @@
       </section>
     </div>
 
-    <script src="config.js?v=15"></script>
-    <script src="game.js?v=15"></script>
+    <script src="config.js?v=17"></script>
+    <script src="game.js?v=17"></script>
   </body>
 </html>

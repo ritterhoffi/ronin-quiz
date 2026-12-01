@@ -2723,3 +2723,62 @@ body {
   font-weight: 800;
   letter-spacing: 0.6px;
 }
+/* =========================================================
+   ОСОБАЯ КАРТОЧКА: КОДЕКС ВЛИЯНИЯ (ТЁМНЫЙ НЕФРИТ И СЕРЕБРО)
+   ========================================================= */
+.topic-module.accent-influence {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #162624 0%, #0e1918 100%);
+  border: 1.5px solid #4d9e8e;
+  box-shadow:
+    0 8px 22px rgba(14, 25, 24, 0.24),
+    inset 0 0 0 1px rgba(130, 224, 204, 0.14);
+}
+
+.topic-module.accent-influence .scroll-corner {
+  border-color: #6bcbb8;
+}
+
+.topic-module.accent-influence .module-icon-badge {
+  background: linear-gradient(
+    135deg,
+    rgba(77, 158, 142, 0.28),
+    rgba(198, 48, 38, 0.18)
+  );
+  border: 1px solid rgba(107, 203, 184, 0.45);
+}
+
+.topic-module.accent-influence .module-name {
+  color: #f0faf7;
+  font-size: 16.5px;
+}
+
+.topic-module.accent-influence .module-desc {
+  color: rgba(224, 242, 238, 0.78);
+}
+
+.topic-module.accent-influence .module-arrow {
+  color: #7cd8c6;
+}
+
+.topic-module.accent-influence .module-prog-row {
+  color: rgba(224, 242, 238, 0.75);
+}
+
+.topic-module.accent-influence .module-prog-pct {
+  color: #8ee5d4;
+}
+
+.topic-module.accent-influence .module-prog-bg {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.topic-module.accent-influence .module-prog-fill {
+  background: linear-gradient(90deg, #3a8f7e, #7cd8c6);
+}
+
+.special-topic-badge.influence-badge {
+  background: rgba(107, 203, 184, 0.16);
+  border-color: rgba(107, 203, 184, 0.45);
+  color: #8ee5d4;
+}
