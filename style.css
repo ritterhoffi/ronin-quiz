@@ -2782,3 +2782,36 @@ body {
   border-color: rgba(107, 203, 184, 0.45);
   color: #8ee5d4;
 }
+/* =========================================================
+   КНОПКА «ПОДРОБНЕЕ» И КАРТОЧКА РАЗБОРА В СОЛО
+   ========================================================= */
+.details-wrap {
+  margin: 10px 0 12px;
+}
+
+.details-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-parchment-top);
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.details-card {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-parchment-top);
+  border-left: 3px solid var(--crimson);
+  color: var(--ink-primary);
+  font-size: 13px;
+  line-height: 1.48;
+  white-space: pre-line;
+  text-align: left;
+}

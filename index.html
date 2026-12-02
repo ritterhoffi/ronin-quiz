@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="style.css?v=17" />
+    <link rel="stylesheet" href="style.css?v=18" />
     <link rel="icon" type="image/png" href="bot-avatar.png" />
   </head>
   <body>
@@ -197,7 +197,7 @@
             ></span>
             <div class="subtopic-top">
               <span class="hanko-stamp" v-if="!sub.locked">
-                Эт. {{ sub.currentFloor }}/10
+                Эт. {{ sub.currentFloor }}/{{ sub.maxFloors || 10 }}
               </span>
               <span class="hanko-stamp locked-stamp" v-else>🔒 Закрыто</span>
 
@@ -338,6 +338,19 @@
               <span v-else>Ошибка! Потеряна жизнь</span>
             </div>
             <p class="exp-text">{{ currentQuestion.explanation }}</p>
+            <div class="details-wrap" v-if="currentQuestion.details">
+              <button
+                type="button"
+                class="details-toggle-btn"
+                @click="solo.showDetails = !solo.showDetails"
+              >
+                <span v-if="!solo.showDetails">📖 Подробнее</span>
+                <span v-else>Скрыть ▲</span>
+              </button>
+              <div class="details-card" v-if="solo.showDetails">
+                {{ currentQuestion.details }}
+              </div>
+            </div>
             <button class="primary-btn" @click="nextSoloStep">
               <span
                 v-if="solo.hearts === 0 || solo.floor >= solo.questions.length"
@@ -767,7 +780,7 @@
       >
         <!-- ФОНОВЫЙ СЛОЙ КАРТЫ СВИТКА -->
         <img
-          src="./battle-bg.jpg?v=17"
+          src="./battle-bg.jpg?v=18"
           alt=""
           class="battle-bg-img"
           onerror="this.style.display = 'none'"
@@ -1159,7 +1172,7 @@
       </section>
     </div>
 
-    <script src="config.js?v=17"></script>
-    <script src="game.js?v=17"></script>
+    <script src="config.js?v=18"></script>
+    <script src="game.js?v=18"></script>
   </body>
 </html>

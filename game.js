@@ -335,6 +335,7 @@ createApp({
         questionRewardScroll: false,
         eventModal: null,
         perfectRewardText: "",
+        showDetails: false,
       },
       pvp: {
         mode: "random",
@@ -709,6 +710,16 @@ createApp({
       return found ? found.name : catId;
     },
 
+    shuffleQuestionOptions(q) {
+      if (!q || q.type !== "choice" || !Array.isArray(q.options)) return q;
+      const opts = [...q.options];
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
+      return { ...q, options: opts };
+    },
+
     switchMainTab(tab) {
       if (tab === "achievements") this.hasUnseenAchievement = false;
       if (tab === "pvp_lobby") {
@@ -818,9 +829,14 @@ createApp({
           alert("В этой подтеме не осталось запасных вопросов для замены.");
           return;
         }
-        this.solo.questions.splice(this.solo.floor - 1, 1, replacement);
+        this.solo.questions.splice(
+          this.solo.floor - 1,
+          1,
+          this.shuffleQuestionOptions(replacement),
+        );
         this.solo.hiddenOptions = [];
         this.solo.numberInput = "";
+        this.solo.showDetails = false;
         this.scrolls.wind--;
         this.saveScrolls();
         window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("light");
@@ -842,7 +858,7 @@ createApp({
           (q) => !usedIds.has(q.id) && (q.difficulty || 1) === 1,
         );
         if (easyQ && this.solo.questions[nextIdx]) {
-          this.solo.questions.splice(nextIdx, 1, easyQ);
+          this.solo.questions.splice(nextIdx, 1, this.shuffleQuestionOptions(easyQ));
         }
         this.solo.questionBonusXp = 0;
         this.solo.questionRewardScroll = false;
@@ -851,7 +867,7 @@ createApp({
           (q) => !usedIds.has(q.id) && (q.difficulty || 1) >= 3,
         );
         if (hardQ && this.solo.questions[nextIdx]) {
-          this.solo.questions.splice(nextIdx, 1, hardQ);
+          this.solo.questions.splice(nextIdx, 1, this.shuffleQuestionOptions(hardQ));
         }
         this.solo.questionBonusXp = 20; // +20 сверх базы = 30 XP
         this.solo.questionRewardScroll = true;
@@ -895,7 +911,7 @@ createApp({
             (q) => !usedIds.has(q.id) && (q.difficulty || 1) >= 3,
           ) || this.solo.reservePool.find((q) => !usedIds.has(q.id));
         if (ambushQ && this.solo.questions[nextIdx]) {
-          this.solo.questions.splice(nextIdx, 1, ambushQ);
+          this.solo.questions.splice(nextIdx, 1, this.shuffleQuestionOptions(ambushQ));
         }
         this.solo.questionBonusXp = 15;
         this.solo.eventModal.resultIcon = "👹";
@@ -918,6 +934,7 @@ createApp({
       this.solo.hiddenOptions = [];
       this.solo.shieldActive = false;
       this.solo.shieldSaved = false;
+      this.solo.showDetails = false;
     },
 
     saveStatsAndCheckAchievements() {
@@ -1200,14 +1217,16 @@ createApp({
         const matching = allQ.filter((q) => q.subtopic === name);
         const done = matching.filter((q) => seenIds.includes(q.id)).length;
         const total = matching.length || 100;
+        const maxFloors = Math.max(1, Math.ceil(total / 10));
         const reqSeen = SUBTOPIC_UNLOCK_THRESHOLDS[idx] ?? 0;
         const locked = totalSeenInTopic < reqSeen;
-        const currentFloor = Math.min(10, Math.floor(done / 10) + 1);
+        const currentFloor = Math.min(maxFloors, Math.floor(done / 10) + 1);
 
         return {
           name,
           done,
           total,
+          maxFloors,
           reqSeen,
           locked,
           currentFloor,
@@ -1277,10 +1296,11 @@ createApp({
 
       const selectedIds = new Set(selected.map((q) => q.id));
       const reservePool = shuffle(data.filter((q) => !selectedIds.has(q.id)));
+      const shuffledSelected = selected.map((q) => this.shuffleQuestionOptions(q));
 
       this.solo = {
         subtopicName: subObj.name,
-        questions: selected,
+        questions: shuffledSelected,
         reservePool,
         floor: 1,
         hearts: 3,
@@ -1298,6 +1318,7 @@ createApp({
         questionRewardScroll: false,
         eventModal: null,
         perfectRewardText: "",
+        showDetails: false,
       };
       this.screen = "solo";
     },
@@ -2221,12 +2242,12 @@ createApp({
       if (unused.length > 0) {
         const picked = unused[Math.floor(Math.random() * unused.length)];
         this.recordUsedQuestionId(picked.id);
-        return { question: picked, resetUsed: false };
+        return { question: this.shuffleQuestionOptions(picked), resetUsed: false };
       }
 
       const picked = data[Math.floor(Math.random() * data.length)];
       this.pvp.sessionUsedQuestionIds = [picked.id];
-      return { question: picked, resetUsed: true };
+      return { question: this.shuffleQuestionOptions(picked), resetUsed: true };
     },
 
     async prepareQuestionRound(match, round, attackerIsP1, attackerChoice) {
